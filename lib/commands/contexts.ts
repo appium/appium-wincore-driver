@@ -299,12 +299,35 @@ async function getDriverExecutable(
   }
 
   this.log.debug(`Downloading ${browserType} driver version ${driverVersion}...`);
-  return await installDriverFromCdn({
-    browser: isEdge ? 'edge' : 'chrome',
-    version: driverVersion,
-    destination,
-    ...cdnOptions,
-  });
+  try {
+    return await installDriverFromCdn({
+      browser: isEdge ? 'edge' : 'chrome',
+      version: driverVersion,
+      destination,
+      ...cdnOptions,
+    });
+  } catch (err) {
+    // Only transport failures fall back; checksum and extraction errors must propagate
+    const cached =
+      !isEdge &&
+      !cdnOptions.cdnUrl &&
+      isDownloadError(err) &&
+      (await findCachedDriver(cacheDir, browserVersion, exeName));
+    if (!cached) {
+      throw err;
+    }
+    this.log.warn(
+      `Cannot download the Chrome driver ${driverVersion}, using the cached ${cached}: ${(err as Error).message}`,
+    );
+    return cached;
+  }
+}
+
+/** Whether the installer failed to fetch the archive (chromedriver has no dedicated error type). */
+function isDownloadError(err: unknown): boolean {
+  return /^Cannot download the driver archive|^The download from .+ (stalled|exceeds)/.test(
+    (err as Error)?.message ?? '',
+  );
 }
 
 /** Finds the cached driver with the newest patch sharing `MAJOR.MINOR.BUILD` with the browser. */

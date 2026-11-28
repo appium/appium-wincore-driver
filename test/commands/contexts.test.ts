@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {beforeEach, describe, it, mock} from 'node:test';
+import {afterEach, beforeEach, describe, it, mock} from 'node:test';
 
 import * as support from 'appium/support.js';
 
@@ -448,6 +448,48 @@ describe('getDriverExecutable', () => {
     fs.readdir.mock.mockImplementationOnce(async () => ['119.0.0.1', '120.0.1.2']);
     await switchToWebview(createMockDriver());
     assert.equal(calls(mockedInstall)[0][0].version, '120.0.0.0');
+  });
+
+  describe('failed download', () => {
+    const cachedPatch = async (p: string) => p.includes('120.0.0.3');
+
+    function seedCache() {
+      resolveChromeDriverVersion.mock.mockImplementationOnce(async () => '120.0.0.9');
+      fs.readdir.mock.mockImplementationOnce(async () => ['119.0.0.1', '120.0.0.3']);
+      fs.exists.mock.mockImplementation(cachedPatch);
+    }
+
+    afterEach(() => {
+      fs.exists.mock.mockImplementation(async () => true);
+    });
+
+    it('reuses a compatible cached Chrome driver if the archive cannot be downloaded', async () => {
+      seedCache();
+      mockedInstall.mock.mockImplementationOnce(async () => {
+        throw new Error('Cannot download the driver archive from https://x/y.zip. Original error: ECONNRESET');
+      });
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await contexts.setContext.call(createMockDriver(), 'WEBVIEW_page1');
+      assert.match(calls(Chromedriver)[0][0].executable, /120\.0\.0\.3/);
+    });
+
+    it('rethrows the download error if nothing compatible is cached', async () => {
+      resolveChromeDriverVersion.mock.mockImplementationOnce(async () => '120.0.0.9');
+      fs.readdir.mock.mockImplementationOnce(async () => ['119.0.0.1']);
+      mockedInstall.mock.mockImplementationOnce(async () => {
+        throw new Error('Cannot download the driver archive from https://x/y.zip. Original error: ECONNRESET');
+      });
+      await assert.rejects(switchToWebview(createMockDriver()), /Cannot download/);
+    });
+
+    it('does not fall back on checksum errors', async () => {
+      seedCache();
+      mockedInstall.mock.mockImplementationOnce(async () => {
+        throw new Error('does not match any known Chromedriver or Edge WebDriver build');
+      });
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await assert.rejects(contexts.setContext.call(createMockDriver(), 'WEBVIEW_page1'), /does not match/);
+    });
   });
 
   it('does not resolve the driver version for Edge or a custom Chrome CDN', async () => {
