@@ -192,19 +192,19 @@ const CHROME_PATCH_VERSIONS_URL =
 /**
  * Resolves the latest published ChromeDriver version for the same `MAJOR.MINOR.BUILD` as the
  * browser, as the exact browser patch may have no driver of its own.
- * Falls back to the browser version if the lookup fails or has no match.
+ * @returns The version, or `undefined` if the lookup fails or has no match.
  */
-export async function resolveChromeDriverVersion(browserVersion: string): Promise<string> {
+export async function resolveChromeDriverVersion(browserVersion: string): Promise<string | undefined> {
   const build = browserVersion.split('.').slice(0, 3).join('.');
   try {
     const response = await fetch(CHROME_PATCH_VERSIONS_URL, {signal: AbortSignal.timeout(10_000)});
     if (!response.ok) {
-      return browserVersion;
+      return undefined;
     }
     const {builds} = (await response.json()) as {builds?: Record<string, {version?: string}>};
-    return builds?.[build]?.version ?? browserVersion;
+    return builds?.[build]?.version;
   } catch {
-    return browserVersion;
+    return undefined;
   }
 }
 

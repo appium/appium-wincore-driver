@@ -270,23 +270,29 @@ async function getDriverExecutable(
 
   const isEdge = browserType === 'Edge';
   const cdnOptions = getCdnOptions.call(this, browserType);
+  const exeName = isEdge ? 'msedgedriver.exe' : 'chromedriver.exe';
+  // Per-user storage that survives driver upgrades, next to the checksum trust store of chromedriver.
+  // It is new, so drivers cached by older versions (without a registered checksum) are not reused.
+  const cacheDir = strongbox(MODULE_NAME, {suffix: isEdge ? 'msedgedrivers' : 'chromedrivers'}).container;
 
   // The browser patch may have no published driver; only the official Chrome source can be queried
   let driverVersion: string = browserVersion;
   if (!isEdge && !cdnOptions.cdnUrl) {
-    driverVersion = await resolveChromeDriverVersion(browserVersion);
-    if (driverVersion !== browserVersion) {
-      this.log.debug(`Using Chrome driver version ${driverVersion} for browser version ${browserVersion}`);
+    const published = await resolveChromeDriverVersion(browserVersion);
+    if (published) {
+      driverVersion = published;
+      this.log.debug(`Using Chrome driver version ${published} for browser version ${browserVersion}`);
+    } else {
+      // Offline or unknown build: prefer a compatible driver that is already cached
+      const cached = await findCachedDriver(cacheDir, browserVersion, exeName);
+      if (cached) {
+        this.log.debug(`Cannot resolve the published Chrome driver version, using the cached ${cached}`);
+        return cached;
+      }
     }
   }
 
-  // Per-user storage that survives driver upgrades, next to the checksum trust store of chromedriver.
-  // It is new, so drivers cached by older versions (without a registered checksum) are not reused.
-  const destination = path.join(
-    strongbox(MODULE_NAME, {suffix: isEdge ? 'msedgedrivers' : 'chromedrivers'}).container,
-    driverVersion,
-    isEdge ? 'msedgedriver.exe' : 'chromedriver.exe',
-  );
+  const destination = path.join(cacheDir, driverVersion, exeName);
 
   if (await fs.exists(destination)) {
     return destination;
@@ -299,4 +305,23 @@ async function getDriverExecutable(
     destination,
     ...cdnOptions,
   });
+}
+
+/** Finds the cached driver with the newest patch sharing `MAJOR.MINOR.BUILD` with the browser. */
+async function findCachedDriver(
+  cacheDir: string,
+  browserVersion: string,
+  exeName: string,
+): Promise<string | undefined> {
+  const build = browserVersion.split('.').slice(0, 3).join('.');
+  const versions = ((await fs.readdir(cacheDir).catch(() => [])) as string[])
+    .filter((v) => /^\d+(\.\d+){3}$/.test(v) && v.startsWith(`${build}.`))
+    .sort((a, b) => Number(b.split('.')[3]) - Number(a.split('.')[3]));
+  for (const version of versions) {
+    const executable = path.join(cacheDir, version, exeName);
+    if (await fs.exists(executable)) {
+      return executable;
+    }
+  }
+  return undefined;
 }

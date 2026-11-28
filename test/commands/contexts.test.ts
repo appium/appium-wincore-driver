@@ -17,7 +17,7 @@ import {
 const utilUrl = new URL('../../lib/util.js', import.meta.url).href;
 const actualUtil = await import(utilUrl);
 const cdpRequest = mock.fn(async (..._args: any[]): Promise<any> => undefined);
-const resolveChromeDriverVersion = mock.fn(async (version: string) => version);
+const resolveChromeDriverVersion = mock.fn(async (version: string): Promise<string | undefined> => version);
 mockModule(utilUrl, {
   ...actualUtil,
   cdpRequest,
@@ -44,6 +44,7 @@ mockModule('appium/support.js', {
   fs: {
     ...support.fs,
     exists: mock.fn(async (..._args: any[]) => true),
+    readdir: mock.fn(async (..._args: any[]): Promise<string[]> => []),
   },
 });
 
@@ -54,7 +55,7 @@ const mockedCdpRequest = cdpRequest;
 const mockedInstall = installDriverFromCdn;
 
 function clearAll() {
-  clearCalls(cdpRequest, resolveChromeDriverVersion, installDriverFromCdn, Chromedriver, fs.exists);
+  clearCalls(cdpRequest, resolveChromeDriverVersion, installDriverFromCdn, Chromedriver, fs.exists, fs.readdir);
 }
 
 /** Makes the next `new Chromedriver()` return `instance`. */
@@ -421,6 +422,32 @@ describe('getDriverExecutable', () => {
     assert.equal(opts.version, '120.0.0.9');
     assert.match(opts.destination, /120\.0\.0\.9/);
     assert.doesNotMatch(opts.destination, /120\.0\.0\.0/);
+  });
+
+  it('reuses a compatible cached Chrome driver when the version lookup fails', async () => {
+    // First switch: the lookup works, so the newest published driver is downloaded
+    resolveChromeDriverVersion.mock.mockImplementationOnce(async () => '120.0.0.9');
+    await switchToWebview(createMockDriver());
+    assert.equal(calls(mockedInstall)[0][0].version, '120.0.0.9');
+
+    // Second switch: offline, but 120.0.0.9 is cached (other builds and older patches are ignored)
+    clearAll();
+    resolveChromeDriverVersion.mock.mockImplementationOnce(async () => undefined);
+    fs.readdir.mock.mockImplementationOnce(async () => ['119.0.0.1', '120.0.0.3', '120.0.0.9', '120.0.1.2']);
+    fs.exists.mock.mockImplementation(async (p: string) => p.includes('120.0.0.9'));
+    queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+    await contexts.setContext.call(createMockDriver(), 'WEBVIEW_page1');
+    fs.exists.mock.mockImplementation(async () => true);
+
+    assertNotCalled(mockedInstall);
+    assert.match(calls(Chromedriver)[0][0].executable, /120\.0\.0\.9/);
+  });
+
+  it('downloads the browser version if the lookup fails and nothing compatible is cached', async () => {
+    resolveChromeDriverVersion.mock.mockImplementationOnce(async () => undefined);
+    fs.readdir.mock.mockImplementationOnce(async () => ['119.0.0.1', '120.0.1.2']);
+    await switchToWebview(createMockDriver());
+    assert.equal(calls(mockedInstall)[0][0].version, '120.0.0.0');
   });
 
   it('does not resolve the driver version for Edge or a custom Chrome CDN', async () => {

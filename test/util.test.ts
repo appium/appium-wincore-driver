@@ -77,18 +77,18 @@ describe('resolveChromeDriverVersion', () => {
     assert.equal(await resolveChromeDriverVersion('120.0.6099.5'), '120.0.6099.109');
   });
 
-  it('falls back to the browser version if the build is unknown', async () => {
+  it('returns undefined if the build is unknown', async () => {
     stubFetch(async () => Response.json({builds: {}}));
-    assert.equal(await resolveChromeDriverVersion('120.0.6099.5'), '120.0.6099.5');
+    assert.equal(await resolveChromeDriverVersion('120.0.6099.5'), undefined);
   });
 
-  it('falls back to the browser version on a failed response or request', async () => {
+  it('returns undefined on a failed response or request', async () => {
     stubFetch(async () => new Response(null, {status: 500}));
-    assert.equal(await resolveChromeDriverVersion('120.0.6099.5'), '120.0.6099.5');
+    assert.equal(await resolveChromeDriverVersion('120.0.6099.5'), undefined);
     mock.restoreAll();
     stubFetch(async () => {
       throw new Error('offline');
     });
-    assert.equal(await resolveChromeDriverVersion('120.0.6099.5'), '120.0.6099.5');
+    assert.equal(await resolveChromeDriverVersion('120.0.6099.5'), undefined);
   });
 });
