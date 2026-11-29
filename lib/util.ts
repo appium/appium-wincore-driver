@@ -1,16 +1,12 @@
 import http from 'node:http';
-import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
-import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 
 import {errors} from 'appium/driver.js';
-import {fs, zip, node, tempDir, logger} from 'appium/support.js';
+import {fs, zip, node, tempDir} from 'appium/support.js';
 
 import type {AppiumWincoreDriver} from './driver.js';
-
-const log = logger.getLogger('util');
 
 export const currentFilename = fileURLToPath(import.meta.url);
 
@@ -30,6 +26,8 @@ export async function findFreePort(start: number, end: number): Promise<number> 
 }
 
 export const MODULE_NAME = 'appium-wincore-driver';
+
+const FFMPEG_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
  * Resolves the path to the bundled ffmpeg binary from the ffmpeg-static package.
@@ -91,29 +89,15 @@ export async function getBundledFfmpegPath(driver: AppiumWincoreDriver): Promise
 
     driver.log.info(`ffmpeg: downloading ${asset.name}`);
 
-    const zipPath = path.join(tmpRoot, 'ffmpeg.zip');
-
-    await downloadFile(asset.browser_download_url, tmpRoot);
-
-    const downloadedZip = path.join(tmpRoot, path.basename(asset.browser_download_url));
-
-    driver.log.info(`ffmpeg: verifying downloaded archive`);
-
-    if (!(await fs.exists(downloadedZip))) {
-      throw new errors.UnknownError(`Downloaded ffmpeg zip not found at ${downloadedZip}`);
+    // Extract while receiving, so no archive is written to the disk
+    const download = await fetch(asset.browser_download_url, {signal: AbortSignal.timeout(FFMPEG_DOWNLOAD_TIMEOUT_MS)});
+    if (!download.ok || !download.body) {
+      throw new errors.UnknownError(`Failed to download ${asset.name}: ${download.status} ${download.statusText}`);
     }
-
-    await fs.rename(downloadedZip, zipPath);
 
     driver.log.info(`ffmpeg: extracting archive`);
 
-    await zip.extractAllTo(zipPath, tmpRoot);
-
-    await fs
-      .unlink(zipPath)
-      .catch((err) =>
-        driver.log.debug(`ffmpeg: failed to remove temp zip '${zipPath}': ${err instanceof Error ? err.message : err}`),
-      );
+    await zip.extractStreamTo(download.body, tmpRoot);
 
     driver.log.info(`ffmpeg: searching for ffmpeg.exe`);
 
@@ -206,57 +190,6 @@ export async function resolveChromeDriverVersion(browserVersion: string): Promis
   } catch {
     return undefined;
   }
-}
-
-export async function downloadFile(url: string, destPath: string, timeout = 30000): Promise<void> {
-  const protocol = url.startsWith('https') ? https : http;
-  const fileName = path.basename(new URL(url).pathname);
-
-  const fullFilePath = path.join(destPath, fileName);
-
-  const request = (currentUrl: string, redirectCount = 0): Promise<void> =>
-    new Promise<void>((resolve, reject) => {
-      const req = protocol.get(currentUrl, async (res) => {
-        const status = res.statusCode ?? 0;
-
-        if ([301, 302, 307, 308].includes(status) && res.headers.location) {
-          if (redirectCount >= 10) {
-            return reject(new Error(`Too many redirects while downloading ${url}`));
-          }
-
-          const nextUrl = new URL(res.headers.location, currentUrl).toString();
-          return resolve(request(nextUrl, redirectCount + 1));
-        }
-
-        if (status !== 200) {
-          return reject(new Error(`Download failed from ${currentUrl}: ${status} ${res.statusMessage}`));
-        }
-
-        try {
-          const fileStream = fs.createWriteStream(fullFilePath);
-          await pipeline(res, fileStream);
-          resolve();
-        } catch (err) {
-          await fs
-            .unlink(fullFilePath)
-            .catch((unlinkErr) =>
-              log.debug(
-                `Failed to remove partial download '${fullFilePath}': ${unlinkErr instanceof Error ? unlinkErr.message : unlinkErr}`,
-              ),
-            );
-          reject(err);
-        }
-      });
-
-      req.on('error', reject);
-
-      req.setTimeout(timeout, () => {
-        req.destroy();
-        reject(new Error(`Timeout downloading from ${currentUrl} after ${timeout}ms`));
-      });
-    });
-
-  return request(url);
 }
 
 const SupportedEasingFunctions = Object.freeze(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']);
