@@ -473,6 +473,16 @@ describe('getDriverExecutable', () => {
       assert.match(calls(Chromedriver)[0][0].executable, /120\.0\.0\.3/);
     });
 
+    it('reuses the cached driver if the connection is lost while reading the archive', async () => {
+      seedCache();
+      mockedInstall.mock.mockImplementationOnce(async () => {
+        throw Object.assign(new Error('aborted'), {code: 'ECONNRESET'});
+      });
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await contexts.setContext.call(createMockDriver(), 'WEBVIEW_page1');
+      assert.match(calls(Chromedriver)[0][0].executable, /120\.0\.0\.3/);
+    });
+
     it('rethrows the download error if nothing compatible is cached', async () => {
       resolveChromeDriverVersion.mock.mockImplementationOnce(async () => '120.0.0.9');
       fs.readdir.mock.mockImplementationOnce(async () => ['119.0.0.1']);

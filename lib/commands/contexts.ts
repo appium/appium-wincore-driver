@@ -323,11 +323,23 @@ async function getDriverExecutable(
   }
 }
 
-/** Whether the installer failed to fetch the archive (chromedriver has no dedicated error type). */
+const NETWORK_ERROR_CODE =
+  /^(E(CONN|PIPE|TIMEDOUT|NOTFOUND|AI_AGAIN|NETUNREACH|HOSTUNREACH)|ERR_STREAM_PREMATURE_CLOSE|UND_ERR_)/;
+
+/**
+ * Whether the installer failed to fetch the archive, including a connection lost while reading it.
+ * chromedriver has no dedicated error type, so this uses the message prefixes and network error codes.
+ */
 function isDownloadError(err: unknown): boolean {
-  return /^Cannot download the driver archive|^The download from .+ (stalled|exceeds)/.test(
-    (err as Error)?.message ?? '',
-  );
+  for (let e = err as any, depth = 0; e && depth < 5; e = e.cause, depth++) {
+    if (
+      /^Cannot download the driver archive|^The download from .+ (stalled|exceeds)/.test(e.message ?? '') ||
+      NETWORK_ERROR_CODE.test(e.code ?? '')
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Finds the cached driver with the newest patch sharing `MAJOR.MINOR.BUILD` with the browser. */
