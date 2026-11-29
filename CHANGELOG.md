@@ -1,3 +1,16 @@
+## [5.0.0](https://github.com/appium/appium-wincore-driver/compare/v4.1.5...v5.0.0) (2026-11-29)
+
+### ⚠ BREAKING CHANGES
+
+* **webview:** appium:chromedriverCdnUrl and appium:edgedriverCdnUrl are
+rejected unless the wincore:chromedriver_allow_any_executable insecure
+feature is enabled. Executables not known to appium-chromedriver are
+rejected unless the same feature is enabled.
+
+### Bug Fixes
+
+* **webview:** adapt to appium-chromedriver 11 executable verification ([#159](https://github.com/appium/appium-wincore-driver/issues/159)) ([d8e3e66](https://github.com/appium/appium-wincore-driver/commit/d8e3e667fabe8230f9fbfd7f9fbe7817ce8bb96c))
+
 ## [4.1.5](https://github.com/appium/appium-wincore-driver/compare/v4.1.4...v4.1.5) (2026-11-27)
 
 ### Miscellaneous Chores
