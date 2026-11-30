@@ -1,8 +1,9 @@
 import {normalize} from 'node:path';
 
+import {net} from 'appium/support.js';
+
 import type {AppiumWincoreDriver} from '../driver.js';
 import {WincoreServerClient} from '../server/client.js';
-import {findFreePort} from '../util.js';
 import {
   getAllWindowHandles,
   getWindowAllHandlesForProcessIds,
@@ -34,7 +35,7 @@ export async function startServerSession(this: AppiumWincoreDriver): Promise<voi
   if (this.caps.webviewEnabled) {
     this.webviewDevtoolsPort = this.caps.webviewDevtoolsPort
       ? Number(this.caps.webviewDevtoolsPort)
-      : await findFreePort(WEBVIEW_DEVTOOLS_PORT_LOWER, WEBVIEW_DEVTOOLS_PORT_UPPER);
+      : await net.getFreePort({port: [WEBVIEW_DEVTOOLS_PORT_LOWER, WEBVIEW_DEVTOOLS_PORT_UPPER]});
     serverEnv = {
       ...process.env,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${this.webviewDevtoolsPort}`,
