@@ -133,8 +133,8 @@ public static class UIA
     public const int IsTransformPatternAvailablePropertyId = 30042;
     public const int IsValuePatternAvailablePropertyId = 30043;
     public const int IsWindowPatternAvailablePropertyId = 30044;
-    public const int SizeOfSetPropertyId = 30166;
-    public const int PositionInSetPropertyId = 30165;
+    public const int SizeOfSetPropertyId = 30153;
+    public const int PositionInSetPropertyId = 30152;
     public const int HeadingLevelPropertyId = 30173;
     public const int HeadingLevelNone = 80050;
     public const int IsDialogPropertyId = 30174;
