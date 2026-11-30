@@ -51,6 +51,51 @@ describe('getBundledFfmpegPath download', () => {
     assert.equal(await fs.readFile(exePath, 'utf8'), 'binary');
   });
 
+  it('does not limit the total download time, only the idle time', async (t) => {
+    t.mock.timers.enable({apis: ['setTimeout']});
+    mock.method(globalThis, 'fetch', async (url: string) => {
+      if (url.includes('api.github.com')) {
+        return Response.json({assets: [{name: 'ffmpeg-1-full_build.zip', browser_download_url: 'https://dl/x.zip'}]});
+      }
+      const chunks = [archive.subarray(0, 20), archive.subarray(20)];
+      return new Response(
+        new ReadableStream({
+          async pull(controller) {
+            // Each chunk arrives 20 s after the previous one: 40 s in total, but never idle for 30 s
+            t.mock.timers.tick(20_000);
+            const chunk = chunks.shift();
+            chunk ? controller.enqueue(chunk) : controller.close();
+          },
+        }),
+      );
+    });
+    assert.equal(await getBundledFfmpegPath(driver), exePath);
+  });
+
+  it('aborts a stalled download', async (t) => {
+    t.mock.timers.enable({apis: ['setTimeout']});
+    mock.method(globalThis, 'fetch', async (url: string, init?: {signal?: AbortSignal}) => {
+      if (url.includes('api.github.com')) {
+        return Response.json({assets: [{name: 'ffmpeg-1-full_build.zip', browser_download_url: 'https://dl/x.zip'}]});
+      }
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+          },
+        }),
+      );
+    });
+    let settled = false;
+    const result = assert.rejects(getBundledFfmpegPath(driver), /stalled/).finally(() => (settled = true));
+    // Pass the idle timeout once the download has started (after the real file system work)
+    while (!settled) {
+      await new Promise((resolve) => setImmediate(resolve));
+      t.mock.timers.tick(30_000);
+    }
+    await result;
+  });
+
   it('fails if the archive cannot be downloaded', async () => {
     mockFetch(404);
     await assert.rejects(getBundledFfmpegPath(driver), /Failed to download ffmpeg-1-full_build.zip: 404/);

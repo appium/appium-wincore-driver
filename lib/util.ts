@@ -27,7 +27,7 @@ export async function findFreePort(start: number, end: number): Promise<number> 
 
 export const MODULE_NAME = 'appium-wincore-driver';
 
-const FFMPEG_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+const FFMPEG_IDLE_TIMEOUT_MS = 30_000;
 
 /**
  * Resolves the path to the bundled ffmpeg binary from the ffmpeg-static package.
@@ -90,14 +90,36 @@ export async function getBundledFfmpegPath(driver: AppiumWincoreDriver): Promise
     driver.log.info(`ffmpeg: downloading ${asset.name}`);
 
     // Extract while receiving, so no archive is written to the disk
-    const download = await fetch(asset.browser_download_url, {signal: AbortSignal.timeout(FFMPEG_DOWNLOAD_TIMEOUT_MS)});
-    if (!download.ok || !download.body) {
-      throw new errors.UnknownError(`Failed to download ${asset.name}: ${download.status} ${download.statusText}`);
+    const abort = new AbortController();
+    let idleTimer: NodeJS.Timeout | undefined;
+    const resetIdleTimer = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(
+        () => abort.abort(new Error(`ffmpeg download stalled for ${FFMPEG_IDLE_TIMEOUT_MS} ms`)),
+        FFMPEG_IDLE_TIMEOUT_MS,
+      );
+    };
+
+    try {
+      resetIdleTimer();
+      const download = await fetch(asset.browser_download_url, {signal: abort.signal});
+      if (!download.ok || !download.body) {
+        throw new errors.UnknownError(`Failed to download ${asset.name}: ${download.status} ${download.statusText}`);
+      }
+
+      driver.log.info(`ffmpeg: extracting archive`);
+
+      // The timer restarts on every received chunk, so only a stalled download is aborted
+      async function* body() {
+        for await (const chunk of download.body as AsyncIterable<Uint8Array>) {
+          resetIdleTimer();
+          yield chunk;
+        }
+      }
+      await zip.extractStreamTo(body(), tmpRoot);
+    } finally {
+      clearTimeout(idleTimer);
     }
-
-    driver.log.info(`ffmpeg: extracting archive`);
-
-    await zip.extractStreamTo(download.body, tmpRoot);
 
     driver.log.info(`ffmpeg: searching for ffmpeg.exe`);
 
