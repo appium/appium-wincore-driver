@@ -223,6 +223,7 @@ jobs:
             "build/test/e2e/extension-cache-request.e2e.js"
             "build/test/e2e/extension-clipboard.e2e.js"
             "build/test/e2e/find-element.e2e.js"
+            "build/test/e2e/calculator-history.e2e.js"
             "build/test/e2e/extension-winform-combo.e2e.js"
             "build/test/e2e/extension-patterns.e2e.js"
             "build/test/e2e/extension-select-from-combobox.e2e.js"

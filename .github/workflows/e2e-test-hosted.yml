@@ -53,6 +53,7 @@ jobs:
               window
               find-element
               uia-selector
+              calculator-history
           # Calculator + Notepad input
           - shard: input
             calculator: true

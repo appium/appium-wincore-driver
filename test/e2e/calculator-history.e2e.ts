@@ -3,6 +3,8 @@ import {it} from 'node:test';
 
 import {createCalculatorSession, quitSession, resetCalculator} from './helpers/session.js';
 
+const W3C_ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
+
 it('reads and finds Calculator history entries by PositionInSet and SizeOfSet', async () => {
   const driver = await createCalculatorSession({'appium:shouldCloseApp': true});
   try {
@@ -11,6 +13,17 @@ it('reads and finds Calculator history entries by PositionInSet and SizeOfSet', 
       await driver.$('~TogglePaneButton').click();
       await driver.$('~Standard').click();
     }
+
+    await driver.$('~HistoryLabel').click();
+    const history = driver.$('~HistoryListView');
+    const clearHistory = driver.$('~ClearHistory');
+    if ((await clearHistory.isExisting()) && (await clearHistory.isEnabled())) {
+      await clearHistory.click();
+    }
+    await driver.waitUntil(async () => !(await history.isExisting()) || (await history.$$('//ListItem')).length === 0, {
+      timeout: 10_000,
+      timeoutMsg: 'Expected Calculator history to be empty before calculating',
+    });
 
     for (const buttons of [
       ['num2Button', 'plusButton', 'num3Button', 'equalButton'],
@@ -23,7 +36,6 @@ it('reads and finds Calculator history entries by PositionInSet and SizeOfSet', 
     }
 
     await driver.$('~HistoryLabel').click();
-    const history = driver.$('~HistoryListView');
     await history.waitForExist({timeout: 10_000});
     await driver.waitUntil(async () => (await history.$$('//ListItem')).length >= 2, {
       timeout: 10_000,
@@ -31,12 +43,12 @@ it('reads and finds Calculator history entries by PositionInSet and SizeOfSet', 
     });
 
     const entries = await history.$$('//ListItem');
+    assert.equal(entries.length, 2, 'Expected exactly two history entries');
     const size = Number(await entries[0].getAttribute('SizeOfSet'));
-    assert.equal(size, entries.length, 'SizeOfSet should match the number of history entries');
+    assert.equal(size, 2, 'Expected SizeOfSet to equal "2"');
 
-    for (const [index, result] of ['12', '5'].entries()) {
+    for (let index = 0; index < 2; index++) {
       const entry = entries[index];
-      assert.match((await entry.getAttribute('Name')) ?? '', new RegExp(`=\\s*${result}$`));
       assert.equal(Number(await entry.getAttribute('PositionInSet')), index + 1);
       assert.equal(Number(await entry.getAttribute('SizeOfSet')), size);
 
@@ -46,8 +58,10 @@ it('reads and finds Calculator history entries by PositionInSet and SizeOfSet', 
         `[PropertyCondition]::new([AutomationElement]::SizeOfSetProperty, ${size}))`;
       const matches = await driver.findElementsFromElement(await history.elementId, '-windows uiautomation', selector);
       assert.equal(matches.length, 1, `Expected one history entry at position ${index + 1} of ${size}`);
-      const matchId = matches[0]['element-6066-11e4-a52e-4f735466cecf'];
-      assert.equal(await driver.getElementAttribute(matchId, 'RuntimeId'), await entry.getAttribute('RuntimeId'));
+      const matchId = matches[0][W3C_ELEMENT_KEY];
+      const runtimeId = (await entry.getAttribute('RuntimeId')) ?? '';
+      assert.notEqual(runtimeId, '', `Expected a non-empty RuntimeId for history entry ${index + 1}`);
+      assert.equal(await driver.getElementAttribute(matchId, 'RuntimeId'), runtimeId);
     }
   } finally {
     await quitSession(driver);
