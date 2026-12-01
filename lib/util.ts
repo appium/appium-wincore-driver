@@ -93,11 +93,21 @@ export async function getBundledFfmpegPath(driver: AppiumWincoreDriver): Promise
 
       driver.log.info(`ffmpeg: extracting archive`);
 
-      // The timer restarts on every received chunk, so only a stalled download is aborted
+      // The timer only runs while waiting for the next chunk, not while the extractor processes one
       async function* body() {
-        for await (const chunk of download.body as AsyncIterable<Uint8Array>) {
-          resetIdleTimer();
-          yield chunk;
+        const iterator = (download.body as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]();
+        try {
+          for (;;) {
+            resetIdleTimer();
+            const next = await iterator.next();
+            clearTimeout(idleTimer);
+            if (next.done) {
+              return;
+            }
+            yield next.value;
+          }
+        } finally {
+          await iterator.return?.();
         }
       }
       await zip.extractStreamTo(body(), tmpRoot);

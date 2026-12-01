@@ -53,20 +53,27 @@ describe('getBundledFfmpegPath download', () => {
 
   it('does not limit the total download time, only the idle time', async (t) => {
     t.mock.timers.enable({apis: ['setTimeout']});
-    mock.method(globalThis, 'fetch', async (url: string) => {
+    mock.method(globalThis, 'fetch', async (url: string, init?: {signal?: AbortSignal}) => {
       if (url.includes('api.github.com')) {
         return Response.json({assets: [{name: 'ffmpeg-1-full_build.zip', browser_download_url: 'https://dl/x.zip'}]});
       }
       const chunks = [archive.subarray(0, 20), archive.subarray(20)];
       return new Response(
-        new ReadableStream({
-          async pull(controller) {
-            // Each chunk arrives 20 s after the previous one: 40 s in total, but never idle for 30 s
-            t.mock.timers.tick(20_000);
-            const chunk = chunks.shift();
-            chunk ? controller.enqueue(chunk) : controller.close();
+        new ReadableStream(
+          {
+            start(controller) {
+              init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+            },
+            pull(controller) {
+              // Each read takes 20 s: 40 s in total, but the download is never idle for 30 s
+              t.mock.timers.tick(20_000);
+              const chunk = chunks.shift();
+              chunk ? controller.enqueue(chunk) : controller.close();
+            },
           },
-        }),
+          // No prefetch, so the clock only advances on reads requested by the consumer
+          {highWaterMark: 0},
+        ),
       );
     });
     assert.equal(await getBundledFfmpegPath(driver), exePath);
