@@ -4,7 +4,7 @@ import {dirname, extname, join} from 'node:path';
 
 import type {Element} from '@appium/types';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import {W3C_ELEMENT_KEY, errors} from 'appium/driver.js';
+import {W3C_ELEMENT_KEY, errors, isErrorType} from 'appium/driver.js';
 import {sleep} from 'asyncbox';
 
 import {ClickType, Key, MODIFY_FS_FEATURE} from '../constants.js';
@@ -213,10 +213,19 @@ async function expandViaAltDown(this: AppiumWincoreDriver, elementId: string): P
   // SetFocus() on a legacy composite control (e.g. WinForms ComboBox's inner Edit)
   // doesn't always route real OS keyboard focus correctly on every UIA build — verify
   // and fall back to a real mouse click, which reliably lands OS focus the same way a
-  // user's click would.
+  // user's click would. Best effort: an element the click cannot reach (off-screen,
+  // no clickable point) still gets the ALT+Down attempt, and the caller's state
+  // re-check reports InvalidElementState if the keystroke did nothing.
   if (!(await hasKeyboardFocus.call(this, elementId))) {
-    await click.call(this, elementId);
-    await sleep(50);
+    try {
+      await click.call(this, elementId);
+      await sleep(50);
+    } catch (err) {
+      if (!isErrorType(err, errors.ElementNotInteractableError)) {
+        throw err;
+      }
+      this.log.warn(`Could not click element '${elementId}' to focus it before ALT+Down: ${(err as Error).message}`);
+    }
   }
 
   // Route through the actions pipeline (not raw winapi keyDown/keyUp) so ALT is

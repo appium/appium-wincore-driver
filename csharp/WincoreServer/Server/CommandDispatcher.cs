@@ -107,6 +107,9 @@ public class CommandDispatcher
         AddElement("setElementValue", ElementCommands.SetValue,
             (tp, id, p) => { tp.SetValue(id, ElementCommands.ReadValue(p)); return null; });
         AddElement("getElementValue", ElementCommands.GetValue, (tp, id, _) => tp.GetText(id));
+        // Everything a pointer click needs before the client synthesises the input:
+        // window restore + focus, scroll into view, clickable point / rect fallback.
+        AddElement("resolveClickPoint", ClickCommands.ResolveClickPoint, ClickCommands.ResolveProviderClickPoint);
         AddElement("getElementScreenshot", ScreenshotCommands.GetElementScreenshot,
             ScreenshotCommands.GetProviderElementScreenshot);
 

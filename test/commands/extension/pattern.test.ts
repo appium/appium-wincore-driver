@@ -138,14 +138,62 @@ describe('pattern commands', () => {
       if (method === 'getProperty' && args.property === 'HasKeyboardFocus') {
         return false;
       }
-      if (method === 'getProperty' && args.property === 'ClickablePoint') {
-        return {x: 10, y: 20};
+      if (method === 'resolveClickPoint') {
+        return {x: 10, y: 20, controlType: 'ComboBox', isMenuItem: false, scrolled: false};
       }
       return null;
     });
     await patternExpand.call(driver, MOCK_ELEMENT);
     assertCalledWith(driver.sendCommand, 'setFocus', {elementId: ELEMENT_ID});
-    assertCalledWith(driver.sendCommand, 'getProperty', {elementId: ELEMENT_ID, property: 'ClickablePoint'});
+    assertCalledWith(driver.sendCommand, 'resolveClickPoint', {elementId: ELEMENT_ID});
+  });
+
+  /** expandElement unsupported, focus never confirmed, focus click cannot reach the element. */
+  const mockUnclickableCombo = (driver: any, stateAfter: string, clickError: Error) => {
+    driver.sendCommand.mock.mockImplementation(async (method: string, args: any) => {
+      if (method === 'expandElement') {
+        throw new Error('does not support ExpandCollapsePattern');
+      }
+      if (method === 'getProperty' && args.property === 'ControlType') {
+        return 'ComboBox';
+      }
+      if (method === 'getProperty' && args.property === 'ExpandCollapseState') {
+        return stateAfter;
+      }
+      if (method === 'getProperty' && args.property === 'HasKeyboardFocus') {
+        return false;
+      }
+      if (method === 'resolveClickPoint') {
+        throw clickError;
+      }
+      return null;
+    });
+  };
+
+  it('patternExpand still tries ALT+Down when the focus click is not interactable', async () => {
+    const driver = createMockDriver() as any;
+    mockUnclickableCombo(driver, 'Expanded', new errors.ElementNotInteractableError('off-screen'));
+
+    await patternExpand.call(driver, MOCK_ELEMENT);
+
+    assertCalledWith(driver.sendCommand, 'resolveClickPoint', {elementId: ELEMENT_ID});
+    const keys = driver.handleKeyAction.mock.calls.map((c: any) => c.arguments[0].type);
+    assert.deepEqual(keys, ['keyDown', 'keyDown', 'keyUp', 'keyUp']);
+  });
+
+  it('patternExpand still fails when the focus click is not interactable and ALT+Down does nothing', async () => {
+    const driver = createMockDriver() as any;
+    mockUnclickableCombo(driver, 'Collapsed', new errors.ElementNotInteractableError('off-screen'));
+
+    // The original expandElement failure is surfaced (see patternExpand), not swallowed.
+    await assert.rejects(patternExpand.call(driver, MOCK_ELEMENT), /does not support ExpandCollapsePattern/);
+  });
+
+  it('patternExpand propagates a stale element from the focus click', async () => {
+    const driver = createMockDriver() as any;
+    mockUnclickableCombo(driver, 'Expanded', new errors.StaleElementReferenceError('gone'));
+
+    await assert.rejects(patternExpand.call(driver, MOCK_ELEMENT), errors.StaleElementReferenceError);
   });
 
   it('patternExpand trusts expandElement when ExpandCollapseState is empty string (unreadable)', async () => {
@@ -278,14 +326,14 @@ describe('pattern commands', () => {
       if (method === 'getProperty' && args.property === 'HasKeyboardFocus') {
         return false;
       }
-      if (method === 'getProperty' && args.property === 'ClickablePoint') {
-        return {x: 10, y: 20};
+      if (method === 'resolveClickPoint') {
+        return {x: 10, y: 20, controlType: 'ComboBox', isMenuItem: false, scrolled: false};
       }
       return null;
     });
     await patternCollapse.call(driver, MOCK_ELEMENT);
     assertCalledWith(driver.sendCommand, 'setFocus', {elementId: ELEMENT_ID});
-    assertCalledWith(driver.sendCommand, 'getProperty', {elementId: ELEMENT_ID, property: 'ClickablePoint'});
+    assertCalledWith(driver.sendCommand, 'resolveClickPoint', {elementId: ELEMENT_ID});
   });
 
   it('patternCollapse throws InvalidElementStateError when native and ALT+Down both leave state Expanded', async () => {

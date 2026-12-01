@@ -2,9 +2,9 @@
  * Unit tests for lib/commands/element.ts
  */
 import assert from 'node:assert/strict';
-import {describe, it, mock} from 'node:test';
+import {beforeEach, describe, it, mock} from 'node:test';
 
-import {W3C_ELEMENT_KEY} from 'appium/driver.js';
+import {errors, isErrorType, W3C_ELEMENT_KEY} from 'appium/driver.js';
 
 import {createMockDriver} from '../fixtures/driver.js';
 import {
@@ -16,7 +16,8 @@ import {
 } from '../helpers/mock.js';
 import {createUser32Mock, mockUser32} from '../helpers/user32.js';
 
-mockUser32(createUser32Mock());
+const user32Mock = createUser32Mock();
+mockUser32(user32Mock);
 
 const {
   getProperty,
@@ -29,6 +30,7 @@ const {
   elementDisplayed,
   elementSelected,
   elementEnabled,
+  click,
   getElementScreenshot,
 } = await import('../../lib/commands/element.js');
 
@@ -260,5 +262,98 @@ describe('getElementScreenshot', () => {
     driver.sendCommand.mock.mockImplementation(async () => '');
 
     await assert.rejects(getElementScreenshot.call(driver, ELEMENT_ID), /No active window found/);
+  });
+});
+
+describe('click', () => {
+  const target = (overrides: Record<string, unknown> = {}) => ({
+    x: 120,
+    y: 240,
+    controlType: 'Button',
+    isMenuItem: false,
+    scrolled: false,
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    user32Mock.mouseMoveAbsolute.mock.resetCalls();
+    user32Mock.mouseDown.mock.resetCalls();
+    user32Mock.mouseUp.mock.resetCalls();
+    user32Mock.getCursorPos.mock.mockImplementation(() => ({x: 0, y: 0}));
+  });
+
+  it('prepares the click in a single resolveClickPoint call and clicks the returned point', async () => {
+    const driver = createMockDriver({caps: {delayAfterClick: 0}}) as any;
+    driver.sendCommand.mock.mockImplementation(async () => target());
+
+    await click.call(driver, ELEMENT_ID);
+
+    assertCalledTimes(driver.sendCommand, 1);
+    assertCalledWith(driver.sendCommand, 'resolveClickPoint', {elementId: ELEMENT_ID});
+    assertCalledTimes(user32Mock.mouseMoveAbsolute, 1);
+    assert.deepEqual(user32Mock.mouseMoveAbsolute.mock.calls[0].arguments.slice(0, 3), [120, 240, 0]);
+    assertCalledTimes(user32Mock.mouseDown, 1);
+    assertCalledTimes(user32Mock.mouseUp, 1);
+  });
+
+  it('uses delayBeforeClick as the move duration for non-menu elements', async () => {
+    const driver = createMockDriver({caps: {delayAfterClick: 0, delayBeforeClick: 300}}) as any;
+    driver.sendCommand.mock.mockImplementation(async () => target());
+
+    await click.call(driver, ELEMENT_ID);
+
+    assert.equal(user32Mock.mouseMoveAbsolute.mock.calls[0].arguments[2], 300);
+  });
+
+  it('propagates ElementNotInteractableError without emitting any mouse input', async () => {
+    const driver = createMockDriver({caps: {delayAfterClick: 0}}) as any;
+    driver.sendCommand.mock.mockImplementation(async () => {
+      throw new errors.ElementNotInteractableError(
+        'ElementNotInteractable: Element is off-screen and could not be scrolled into view: no ScrollItemPattern',
+      );
+    });
+
+    await assert.rejects(
+      click.call(driver, ELEMENT_ID),
+      (err: unknown) =>
+        err instanceof Error &&
+        isErrorType(err, errors.ElementNotInteractableError) &&
+        /no ScrollItemPattern/.test(err.message),
+    );
+    assertCalledTimes(user32Mock.mouseMoveAbsolute, 0);
+    assertCalledTimes(user32Mock.mouseDown, 0);
+    assertCalledTimes(user32Mock.mouseUp, 0);
+  });
+
+  it('re-teleports a menu item to the settled clickable point when the popup was still animating', async () => {
+    const driver = createMockDriver({caps: {delayAfterClick: 0}}) as any;
+    driver.sendCommand.mock.mockImplementation(async (method: string) => {
+      if (method === 'resolveClickPoint') {
+        return target({x: 50, y: 60, controlType: 'MenuItem', isMenuItem: true});
+      }
+      if (method === 'getProperty') {
+        return {x: 50, y: 74};
+      }
+      throw new Error(`Unexpected command: ${method}`);
+    });
+    user32Mock.getCursorPos.mock.mockImplementation(() => ({x: 50, y: 74}));
+
+    await click.call(driver, ELEMENT_ID);
+
+    assertCalledWith(driver.sendCommand, 'getProperty', {elementId: ELEMENT_ID, property: 'ClickablePoint'});
+    assertCalledTimes(user32Mock.mouseMoveAbsolute, 2);
+    assert.deepEqual(user32Mock.mouseMoveAbsolute.mock.calls[0].arguments.slice(0, 3), [50, 60, 0]);
+    assert.deepEqual(user32Mock.mouseMoveAbsolute.mock.calls[1].arguments.slice(0, 3), [50, 74, 0]);
+    assertCalledTimes(user32Mock.mouseDown, 1);
+  });
+
+  it('does not re-read the clickable point for non-menu elements', async () => {
+    const driver = createMockDriver({caps: {delayAfterClick: 0}}) as any;
+    driver.sendCommand.mock.mockImplementation(async () => target({scrolled: true}));
+
+    await click.call(driver, ELEMENT_ID);
+
+    const methods = driver.sendCommand.mock.calls.map((c: any) => c.arguments[0]);
+    assert.deepEqual(methods, ['resolveClickPoint']);
   });
 });

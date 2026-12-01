@@ -180,6 +180,7 @@ public class JsonRpcServer
         NoSuchWindowException => ErrorCodes.NoSuchWindow,
         InvalidSelectorException => ErrorCodes.InvalidSelector,
         InvalidElementStateException => ErrorCodes.InvalidElementState,
+        ElementNotInteractableException => ErrorCodes.ElementNotInteractable,
         KeyNotFoundException => ErrorCodes.ElementNotFound,
         ArgumentException => ErrorCodes.InvalidArgument,
         NotSupportedException => ErrorCodes.PatternNotSupported,
@@ -189,6 +190,14 @@ public class JsonRpcServer
             isRootWindowGone() ? ErrorCodes.NoSuchWindow : ErrorCodes.ElementNotAvailable,
         _ => ErrorCodes.InternalError,
     };
+
+    /// <summary>
+    /// True when <paramref name="ex"/> reports the element or its window as gone (stale
+    /// element, unknown element id, closed window). Best-effort steps swallow other failures
+    /// but must let these through, so the caller sees the usual stale / no-such-window error.
+    /// </summary>
+    internal static bool IsGone(Exception ex) => ToErrorCode(ex, () => false) is
+        ErrorCodes.ElementNotFound or ErrorCodes.ElementNotAvailable or ErrorCodes.NoSuchWindow;
 
     /// <summary>
     /// True when the session's root window no longer exists. <see cref="SessionState.GetLiveRoot"/>

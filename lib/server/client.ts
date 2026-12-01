@@ -178,6 +178,9 @@ export class WincoreServerClient {
             case 'InvalidElementState':
               pending.reject(new errors.InvalidElementStateError(errorMessage));
               break;
+            case 'ElementNotInteractable':
+              pending.reject(new errors.ElementNotInteractableError(errorMessage));
+              break;
             case 'NoSuchWindow':
               pending.reject(new errors.NoSuchWindowError(errorMessage));
               break;

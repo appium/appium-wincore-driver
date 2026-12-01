@@ -46,8 +46,7 @@ public static class DiagnosticCommands
             try
             {
                 name = kvp.Value.get_CurrentName() ?? "";
-                var ctId = kvp.Value.CurrentControlType;
-                controlType = ConditionBuilder.ControlTypeNameById.TryGetValue(ctId, out var n) ? n : ctId.ToString();
+                controlType = ElementCommands.ControlTypeName(kvp.Value.CurrentControlType);
                 isAlive = true;
             }
             catch
