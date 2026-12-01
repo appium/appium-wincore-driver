@@ -1,10 +1,10 @@
 /**
- * Unit tests for lib/util.ts
+ * Unit tests for lib/utils/
  */
 import assert from 'node:assert/strict';
 import {afterEach, describe, it, mock} from 'node:test';
 
-import {assertIntegerCap, assertSupportedEasingFunction, resolveChromeDriverVersion} from '../lib/util.js';
+import {assertIntegerCap, assertSupportedEasingFunction, resolveChromeDriverVersion} from '../lib/utils/index.js';
 
 describe('assertIntegerCap', () => {
   it('accepts value equal to min', () => {

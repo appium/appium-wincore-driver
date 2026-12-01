@@ -5,15 +5,14 @@ import {dirname, extname, join} from 'node:path';
 import type {Element} from '@appium/types';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {W3C_ELEMENT_KEY, errors} from 'appium/driver.js';
+import {sleep} from 'asyncbox';
 
-import {MODIFY_FS_FEATURE} from '../constants.js';
+import type {Enum} from '../constants.js';
+import {ClickType, Key, MODIFY_FS_FEATURE} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
-import type {Enum} from '../enums.js';
-import {ClickType, Key} from '../enums.js';
 import {orCondition, propertyCondition} from '../server/conditions.js';
 import type {RectResult} from '../server/protocol.js';
 import {parseUiaSelector} from '../uia-selector/parser.js';
-import {sleep} from '../util.js';
 import type {VirtualKey} from '../winapi/types/index.js';
 import {KeyEventFlags} from '../winapi/types/index.js';
 import {

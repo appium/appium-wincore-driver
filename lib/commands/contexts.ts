@@ -5,10 +5,11 @@ import type {ChromedriverOpts} from 'appium-chromedriver';
 import {Chromedriver, installDriverFromCdn} from 'appium-chromedriver';
 import {errors} from 'appium/driver.js';
 import {fs} from 'appium/support.js';
+import {sleep} from 'asyncbox';
 
-import {CHROMEDRIVER_ALLOW_ANY_EXECUTABLE_FEATURE} from '../constants.js';
+import {CHROMEDRIVER_ALLOW_ANY_EXECUTABLE_FEATURE, MODULE_NAME} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
-import {cdpRequest, resolveChromeDriverVersion, sleep, MODULE_NAME} from '../util.js';
+import {cdpRequest, resolveChromeDriverVersion} from '../utils/index.js';
 
 const NATIVE_APP = 'NATIVE_APP';
 const WEBVIEW = 'WEBVIEW';

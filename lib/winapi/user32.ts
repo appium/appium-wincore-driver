@@ -3,11 +3,11 @@ import {logger} from 'appium/support.js';
 
 const log = logger.getLogger('user32');
 import {errors} from 'appium/driver.js';
+import {sleep} from 'asyncbox';
 import bezier from 'bezier-easing';
 import koffi from 'koffi';
 
-import {Key} from '../enums.js';
-import {sleep} from '../util.js';
+import {Key} from '../constants.js';
 import {InputType, KeyEventFlags, MouseEventFlags, ScanCode, VirtualKey, XMouseButton} from './types/index.js';
 import {SystemMetric} from './types/systemmetric.js';
 

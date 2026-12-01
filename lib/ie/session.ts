@@ -7,10 +7,10 @@ import {createInterface} from 'node:readline';
 import {errors, W3C_ELEMENT_KEY} from 'appium/driver.js';
 import {node} from 'appium/support.js';
 
-import {MODULE_NAME, currentFilename} from '../util.js';
+import {MODULE_NAME} from '../constants.js';
 
 function bridgeExePath(): string {
-  const root = node.getModuleRootSync(MODULE_NAME, currentFilename);
+  const root = node.getModuleRootSync(MODULE_NAME, import.meta.filename);
   if (!root) {
     throw new Error('Cannot resolve module root');
   }

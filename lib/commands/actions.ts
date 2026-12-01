@@ -9,11 +9,11 @@ import type {
   WheelActionSequence,
 } from '@appium/types';
 import {W3C_ELEMENT_KEY, errors} from 'appium/driver.js';
+import {sleep} from 'asyncbox';
 
+import {Key} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
-import {Key} from '../enums.js';
 import type {RectResult} from '../server/protocol.js';
-import {sleep} from '../util.js';
 import {
   keyDown,
   keyUp,

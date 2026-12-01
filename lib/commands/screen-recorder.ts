@@ -5,7 +5,7 @@ import {fs, net, util} from 'appium/support.js';
 import {waitForCondition} from 'asyncbox';
 
 import type {AppiumWincoreDriver} from '../driver.js';
-import {getBundledFfmpegPath} from '../util.js';
+import {getBundledFfmpegPath} from '../utils/index.js';
 
 const RETRY_PAUSE = 300;
 const RETRY_TIMEOUT = 5000;

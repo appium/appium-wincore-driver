@@ -1,5 +1,5 @@
 /**
- * Unit tests for the ffmpeg download in lib/util.ts
+ * Unit tests for the ffmpeg download in lib/utils/ffmpeg.ts
  */
 import assert from 'node:assert/strict';
 import {mkdtemp} from 'node:fs/promises';
@@ -15,7 +15,7 @@ const {fs, zip} = support;
 const root = await mkdtemp(path.join(os.tmpdir(), 'wincore-ffmpeg-'));
 mockModule('appium/support.js', {...support, node: {...support.node, getModuleRootSync: () => root}});
 
-const {getBundledFfmpegPath} = await import('../lib/util.js');
+const {getBundledFfmpegPath} = await import('../lib/utils/index.js');
 
 const driver: any = {caps: {}, log: {info: () => {}, debug: () => {}, warn: () => {}}};
 const exePath = path.join(root, 'ffmpeg', 'ffmpeg.exe');

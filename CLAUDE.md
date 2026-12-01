@@ -73,7 +73,7 @@ All driver commands live in `lib/commands/` and are mixed into the driver class 
 
 ### ESM
 
-The package is ESM (`"type": "module"`, NodeNext resolution). Relative imports in `lib/` need explicit `.js` extensions, `appium/driver.js` / `appium/support.js` need the extension too, and CJS-only deps such as `koffi` must be default-imported. Use `import.meta.url` instead of `__dirname`/`__filename` (see `currentFilename` in `lib/util.ts`). The entry point is `lib/index.ts`.
+The package is ESM (`"type": "module"`, NodeNext resolution). Relative imports in `lib/` need explicit `.js` extensions, `appium/driver.js` / `appium/support.js` need the extension too, and CJS-only deps such as `koffi` must be default-imported. Use `import.meta.dirname`/`import.meta.filename` instead of `__dirname`/`__filename`. The entry point is `lib/index.ts`.
 
 ## Key capabilities
 

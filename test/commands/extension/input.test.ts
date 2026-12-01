@@ -21,19 +21,16 @@ const user32 = createUser32Mock({
   // Same rule as the real one: [a-z0-9] go as scan codes unless forceUnicode.
   sendsAsUnicodePacket: mock.fn((char: string, forceUnicode = false) => forceUnicode || !/[a-z0-9]/.test(char)),
 });
-const utilMocks = {sleep: mock.fn(async () => undefined)};
+const sleep = mock.fn(async () => undefined);
 
 mockUser32(user32);
-mockModule(new URL('../../../lib/util.js', import.meta.url).href, {
-  ...(await import('../../../lib/util.js')),
-  ...utilMocks,
-});
+mockModule('asyncbox', {...(await import('asyncbox')), sleep});
 
 const {executeKeys, executeClick, executeHover, executeScroll} = await import('../../../lib/commands/extension.js');
 
 describe('executeKeys', () => {
   beforeEach(() => {
-    clearCalls(...Object.values(user32), ...Object.values(utilMocks));
+    clearCalls(...Object.values(user32), sleep);
   });
 
   it('throws when neither pause, text nor virtualKeyCode is set', async () => {
@@ -79,7 +76,6 @@ describe('executeKeys', () => {
 
   it('pauses after Unicode-packet characters only (space, punctuation), not scan-code letters', async () => {
     const driver = createMockDriver() as any;
-    const {sleep} = await import('../../../lib/util.js');
     await executeKeys.call(driver, {actions: {text: 'hello world!'}, forceUnicode: false});
     // ' ' and '!' are VK_PACKET keystrokes; the ten letters are scan codes.
     assertCalledTimes(sleep, 2);
@@ -88,7 +84,6 @@ describe('executeKeys', () => {
 
   it('pauses after every character with forceUnicode', async () => {
     const driver = createMockDriver() as any;
-    const {sleep} = await import('../../../lib/util.js');
     await executeKeys.call(driver, {actions: {text: 'abc'}, forceUnicode: true});
     assertCalledTimes(sleep, 3);
   });
@@ -103,7 +98,7 @@ describe('executeKeys', () => {
 
 describe('executeClick', () => {
   beforeEach(() => {
-    clearCalls(...Object.values(user32), ...Object.values(utilMocks));
+    clearCalls(...Object.values(user32), sleep);
   });
 
   it('throws when only x is provided without y', async () => {
@@ -135,7 +130,7 @@ describe('executeClick', () => {
 
 describe('executeHover', () => {
   beforeEach(() => {
-    clearCalls(...Object.values(user32), ...Object.values(utilMocks));
+    clearCalls(...Object.values(user32), sleep);
   });
 
   it('throws when only startX is provided without startY', async () => {
@@ -162,7 +157,7 @@ describe('executeHover', () => {
 
 describe('executeScroll', () => {
   beforeEach(() => {
-    clearCalls(...Object.values(user32), ...Object.values(utilMocks));
+    clearCalls(...Object.values(user32), sleep);
   });
 
   it('throws when elementId and x/y are both provided', async () => {

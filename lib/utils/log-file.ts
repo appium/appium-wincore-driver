@@ -8,6 +8,7 @@ type LogLike = {
 
 type LogFn = (...args: unknown[]) => void;
 
+/** Handle of an active log mirror: the file it writes to and a function to stop mirroring. */
 export type LogFileMirror = {
   path: string;
   detach: () => void;
@@ -16,43 +17,12 @@ export type LogFileMirror = {
 const DEFAULT_SUBDIR = 'appium-wincore-driver';
 const MIRRORED_LEVELS = ['silly', 'verbose', 'debug', 'info', 'http', 'warn', 'error'] as const;
 
-function resolveLogPath(value: unknown): string {
-  let dir: string | undefined;
-  if (typeof value === 'string' && value.length > 0) {
-    if (value.endsWith('\\') || value.endsWith('/')) {
-      dir = value;
-    } else {
-      return value;
-    }
-  }
-  if (!dir) {
-    const base =
-      process.env.LOCALAPPDATA ?? join(process.env.USERPROFILE ?? process.env.HOME ?? '.', 'AppData', 'Local');
-    dir = join(base, DEFAULT_SUBDIR);
-  }
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  return join(dir, `session-${timestamp}.log`);
-}
-
-function formatArg(arg: unknown): string {
-  if (arg instanceof Error) {
-    return arg.stack ?? `${arg.name}: ${arg.message}`;
-  }
-  if (typeof arg === 'string') {
-    return arg;
-  }
-  try {
-    return JSON.stringify(arg);
-  } catch {
-    return String(arg);
-  }
-}
-
-function writeLine(stream: WriteStream, level: string, args: unknown[]): void {
-  const line = `${new Date().toISOString()} [${level.toUpperCase()}] ${args.map(formatArg).join(' ')}\n`;
-  stream.write(line);
-}
-
+/**
+ * Mirrors every call to the logger's level methods into a log file, in addition to the original logging.
+ * @param value - File path, or a directory (trailing slash) to put a timestamped file in;
+ * falls back to `%LOCALAPPDATA%/appium-wincore-driver` if empty or not a string.
+ * @returns The resolved path and an idempotent `detach` that restores the logger and closes the file.
+ */
 export function attachLogFileMirror(log: LogLike, value: unknown): LogFileMirror {
   const path = resolveLogPath(value);
   mkdirSync(dirname(path), {recursive: true});
@@ -96,4 +66,41 @@ export function attachLogFileMirror(log: LogLike, value: unknown): LogFileMirror
       stream.end();
     },
   };
+}
+
+function resolveLogPath(value: unknown): string {
+  let dir: string | undefined;
+  if (typeof value === 'string' && value.length > 0) {
+    if (value.endsWith('\\') || value.endsWith('/')) {
+      dir = value;
+    } else {
+      return value;
+    }
+  }
+  if (!dir) {
+    const base =
+      process.env.LOCALAPPDATA ?? join(process.env.USERPROFILE ?? process.env.HOME ?? '.', 'AppData', 'Local');
+    dir = join(base, DEFAULT_SUBDIR);
+  }
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return join(dir, `session-${timestamp}.log`);
+}
+
+function formatArg(arg: unknown): string {
+  if (arg instanceof Error) {
+    return arg.stack ?? `${arg.name}: ${arg.message}`;
+  }
+  if (typeof arg === 'string') {
+    return arg;
+  }
+  try {
+    return JSON.stringify(arg);
+  } catch {
+    return String(arg);
+  }
+}
+
+function writeLine(stream: WriteStream, level: string, args: unknown[]): void {
+  const line = `${new Date().toISOString()} [${level.toUpperCase()}] ${args.map(formatArg).join(' ')}\n`;
+  stream.write(line);
 }
