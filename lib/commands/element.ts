@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import type { Element, Rect } from "@appium/types";
-import { errors, isErrorType, W3C_ELEMENT_KEY } from "appium/driver.js";
+import type {Element, Rect} from '@appium/types';
+import {errors, isErrorType, W3C_ELEMENT_KEY} from 'appium/driver.js';
 
-import type { AppiumWincoreDriver } from "../driver.js";
-import { Key } from "../enums.js";
-import { propertyCondition, andCondition, orCondition } from "../server/conditions.js";
-import type { RectResult } from "../server/protocol.js";
-import { sleep } from "../util.js";
-import { mouseDown, mouseMoveAbsolute, mouseUp, getCursorPos } from "../winapi/user32.js";
+import type {AppiumWincoreDriver} from '../driver.js';
+import {Key} from '../enums.js';
+import {propertyCondition, andCondition, orCondition} from '../server/conditions.js';
+import type {RectResult} from '../server/protocol.js';
+import {sleep} from '../util.js';
+import {mouseDown, mouseMoveAbsolute, mouseUp, getCursorPos} from '../winapi/user32.js';
 
 /**
  * Reads a UI Automation property value from an element.
@@ -16,7 +16,7 @@ import { mouseDown, mouseMoveAbsolute, mouseUp, getCursorPos } from "../winapi/u
  * @returns The property value as a string.
  */
 export async function getProperty(this: AppiumWincoreDriver, propertyName: string, elementId: string): Promise<string> {
-  return (await this.sendCommand("getProperty", { elementId, property: propertyName })) as string;
+  return (await this.sendCommand('getProperty', {elementId, property: propertyName})) as string;
 }
 
 /**
@@ -30,7 +30,7 @@ export async function getAttribute(this: AppiumWincoreDriver, propertyName: stri
   if (this.isIEContext()) {
     return this.ieSession!.getAttribute(elementId, propertyName);
   }
-  this.log.warn("Warning: Use getProperty instead of getAttribute for retrieving element properties.");
+  this.log.warn('Warning: Use getProperty instead of getAttribute for retrieving element properties.');
   return await this.getProperty(propertyName, elementId);
 }
 
@@ -39,8 +39,8 @@ export async function getAttribute(this: AppiumWincoreDriver, propertyName: stri
  * @returns A WebDriver element reference for the focused element.
  */
 export async function active(this: AppiumWincoreDriver): Promise<Element> {
-  const elementId = (await this.sendCommand("findElementFocused", {})) as string;
-  return { [W3C_ELEMENT_KEY]: elementId };
+  const elementId = (await this.sendCommand('findElementFocused', {})) as string;
+  return {[W3C_ELEMENT_KEY]: elementId};
 }
 
 /**
@@ -50,9 +50,9 @@ export async function active(this: AppiumWincoreDriver): Promise<Element> {
  */
 export async function getName(this: AppiumWincoreDriver, elementId: string): Promise<string> {
   if (this.isIEContext()) {
-    return (await this.ieSession!.getAttribute(elementId, "tagName")) ?? "";
+    return (await this.ieSession!.getAttribute(elementId, 'tagName')) ?? '';
   }
-  return (await this.sendCommand("getTagName", { elementId })) as string;
+  return (await this.sendCommand('getTagName', {elementId})) as string;
 }
 
 /**
@@ -64,9 +64,9 @@ export async function getText(this: AppiumWincoreDriver, elementId: string): Pro
   if (this.isIEContext()) {
     return this.ieSession!.getText(elementId);
   }
-  const text = (await this.sendCommand("getText", { elementId })) as string;
+  const text = (await this.sendCommand('getText', {elementId})) as string;
   // U+FFFC (Object Replacement Character) appears in UIA TextPattern results for embedded objects/placeholders
-  return text.replace(/\uFFFC/g, "");
+  return text.replace(/\uFFFC/g, '');
 }
 
 /**
@@ -79,7 +79,7 @@ export async function clear(this: AppiumWincoreDriver, elementId: string): Promi
     await this.ieSession!.clear(elementId);
     return;
   }
-  await this.sendCommand("setElementValue", { elementId, value: "" });
+  await this.sendCommand('setElementValue', {elementId, value: ''});
 }
 
 /**
@@ -92,11 +92,11 @@ export async function clear(this: AppiumWincoreDriver, elementId: string): Promi
  */
 export async function setValue(this: AppiumWincoreDriver, value: string | string[], elementId: string): Promise<void> {
   if (this.isIEContext()) {
-    const text = Array.isArray(value) ? value.join("") : value;
+    const text = Array.isArray(value) ? value.join('') : value;
     await this.ieSession!.setValue(elementId, text);
     return;
   }
-  await this.sendCommand("setFocus", { elementId });
+  await this.sendCommand('setFocus', {elementId});
   const metaKeyStates = {
     shift: false,
     ctrl: false,
@@ -105,14 +105,14 @@ export async function setValue(this: AppiumWincoreDriver, value: string | string
   };
 
   if (!Array.isArray(value)) {
-    value = value.split("");
+    value = value.split('');
   }
 
   let keysToSend: string[] = [];
 
   const sendKeysAndResetArray = async () => {
     if (keysToSend.length > 0) {
-      await this.sendCommand("sendKeys", { text: keysToSend.join("") });
+      await this.sendCommand('sendKeys', {text: keysToSend.join('')});
       keysToSend = [];
     }
   };
@@ -125,18 +125,18 @@ export async function setValue(this: AppiumWincoreDriver, value: string | string
         if (metaKeyStates.shift) {
           metaKeyStates.shift = false;
           await this.handleKeyActionSequence({
-            type: "key",
-            id: "default keyboard",
-            actions: [{ type: "keyUp", value: char }],
+            type: 'key',
+            id: 'default keyboard',
+            actions: [{type: 'keyUp', value: char}],
           });
           break;
         }
 
         metaKeyStates.shift = true;
         await this.handleKeyActionSequence({
-          type: "key",
-          id: "default keyboard",
-          actions: [{ type: "keyDown", value: char }],
+          type: 'key',
+          id: 'default keyboard',
+          actions: [{type: 'keyDown', value: char}],
         });
         break;
       case Key.CONTROL:
@@ -145,18 +145,18 @@ export async function setValue(this: AppiumWincoreDriver, value: string | string
         if (metaKeyStates.ctrl) {
           metaKeyStates.ctrl = false;
           await this.handleKeyActionSequence({
-            type: "key",
-            id: "default keyboard",
-            actions: [{ type: "keyUp", value: char }],
+            type: 'key',
+            id: 'default keyboard',
+            actions: [{type: 'keyUp', value: char}],
           });
           break;
         }
 
         metaKeyStates.ctrl = true;
         await this.handleKeyActionSequence({
-          type: "key",
-          id: "default keyboard",
-          actions: [{ type: "keyDown", value: char }],
+          type: 'key',
+          id: 'default keyboard',
+          actions: [{type: 'keyDown', value: char}],
         });
         break;
       case Key.META:
@@ -165,18 +165,18 @@ export async function setValue(this: AppiumWincoreDriver, value: string | string
         if (metaKeyStates.meta) {
           metaKeyStates.meta = false;
           await this.handleKeyActionSequence({
-            type: "key",
-            id: "default keyboard",
-            actions: [{ type: "keyUp", value: char }],
+            type: 'key',
+            id: 'default keyboard',
+            actions: [{type: 'keyUp', value: char}],
           });
           break;
         }
 
         metaKeyStates.meta = true;
         await this.handleKeyActionSequence({
-          type: "key",
-          id: "default keyboard",
-          actions: [{ type: "keyDown", value: char }],
+          type: 'key',
+          id: 'default keyboard',
+          actions: [{type: 'keyDown', value: char}],
         });
         break;
       case Key.ALT:
@@ -185,33 +185,33 @@ export async function setValue(this: AppiumWincoreDriver, value: string | string
         if (metaKeyStates.alt) {
           metaKeyStates.alt = false;
           await this.handleKeyActionSequence({
-            type: "key",
-            id: "default keyboard",
-            actions: [{ type: "keyUp", value: char }],
+            type: 'key',
+            id: 'default keyboard',
+            actions: [{type: 'keyUp', value: char}],
           });
           break;
         }
 
         metaKeyStates.alt = true;
         await this.handleKeyActionSequence({
-          type: "key",
-          id: "default keyboard",
-          actions: [{ type: "keyDown", value: char }],
+          type: 'key',
+          id: 'default keyboard',
+          actions: [{type: 'keyDown', value: char}],
         });
         break;
       default:
         if (char.charCodeAt(0) >= 0xe000) {
           await sendKeysAndResetArray();
           await this.handleKeyActionSequence({
-            type: "key",
-            id: "default keyboard",
+            type: 'key',
+            id: 'default keyboard',
             actions: [
-              { type: "keyDown", value: char },
-              { type: "keyUp", value: char },
+              {type: 'keyDown', value: char},
+              {type: 'keyUp', value: char},
             ],
           });
         } else {
-          keysToSend.push(char.replace(/[+^%~()]/, "{$&}"));
+          keysToSend.push(char.replace(/[+^%~()]/, '{$&}'));
         }
     }
   }
@@ -229,8 +229,8 @@ export async function getElementRect(this: AppiumWincoreDriver, elementId: strin
   if (this.isIEContext()) {
     throw new errors.NotYetImplementedError();
   }
-  const rect = (await this.sendCommand("getRect", { elementId })) as RectResult;
-  const rootRect = (await this.sendCommand("getRootRect", {})) as RectResult;
+  const rect = (await this.sendCommand('getRect', {elementId})) as RectResult;
+  const rootRect = (await this.sendCommand('getRootRect', {})) as RectResult;
   rect.x -= rootRect.x;
   rect.y -= rootRect.y;
   rect.x = Math.min(0x7fffffff, rect.x);
@@ -241,7 +241,7 @@ export async function getElementRect(this: AppiumWincoreDriver, elementId: strin
 function parseBooleanProperty(value: unknown): boolean {
   // UIA3 getProperty returns a JS boolean for bool-typed properties; the old
   // PowerShell/UIA1 path returned the stringified "True"/"False". Handle both.
-  return typeof value === "boolean" ? value : String(value).toLowerCase() === "true";
+  return typeof value === 'boolean' ? value : String(value).toLowerCase() === 'true';
 }
 
 function isNonEmptyRect(rect: RectResult | null | undefined): rect is RectResult {
@@ -274,7 +274,7 @@ export async function elementDisplayed(this: AppiumWincoreDriver, elementId: str
   if (this.isIEContext()) {
     return this.ieSession!.isDisplayed(elementId);
   }
-  const result = await this.sendCommand("getProperty", { elementId, property: "IsOffscreen" });
+  const result = await this.sendCommand('getProperty', {elementId, property: 'IsOffscreen'});
   return !parseBooleanProperty(result);
 }
 
@@ -292,12 +292,12 @@ export async function elementSelected(this: AppiumWincoreDriver, elementId: stri
     return this.ieSession!.isSelected(elementId);
   }
   try {
-    const result = (await this.sendCommand("isElementSelected", { elementId })) as boolean;
-    return result === true || String(result) === "True";
+    const result = (await this.sendCommand('isElementSelected', {elementId})) as boolean;
+    return result === true || String(result) === 'True';
   } catch {
     try {
-      const result = (await this.sendCommand("getToggleState", { elementId })) as string;
-      return result === "On";
+      const result = (await this.sendCommand('getToggleState', {elementId})) as string;
+      return result === 'On';
     } catch (err: any) {
       if (!/PatternNotSupported/.test(String(err?.message ?? err))) {
         throw err;
@@ -316,7 +316,7 @@ export async function elementEnabled(this: AppiumWincoreDriver, elementId: strin
   if (this.isIEContext()) {
     return this.ieSession!.isEnabled(elementId);
   }
-  const result = await this.sendCommand("getProperty", { elementId, property: "IsEnabled" });
+  const result = await this.sendCommand('getProperty', {elementId, property: 'IsEnabled'});
   return parseBooleanProperty(result);
 }
 
@@ -337,11 +337,11 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
   }
 
   const isInitiallyOffscreen = parseBooleanProperty(
-    await this.sendCommand("getProperty", { elementId, property: "IsOffscreen" }),
+    await this.sendCommand('getProperty', {elementId, property: 'IsOffscreen'}),
   );
   if (isInitiallyOffscreen) {
     try {
-      await this.sendCommand("scrollElementIntoView", { elementId });
+      await this.sendCommand('scrollElementIntoView', {elementId});
     } catch (err) {
       if (isFatalElementError(err)) {
         throw err;
@@ -350,7 +350,7 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
     }
 
     const isStillOffscreen = parseBooleanProperty(
-      await this.sendCommand("getProperty", { elementId, property: "IsOffscreen" }),
+      await this.sendCommand('getProperty', {elementId, property: 'IsOffscreen'}),
     );
     if (isStillOffscreen) {
       throw new errors.ElementNotInteractableError(
@@ -366,28 +366,28 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
   // and the mouse click lands on empty space. WPF menus in particular lose
   // their dropdown on focus-change. Menu items don't need pre-focus anyway;
   // the mouseDown/mouseUp activates them directly.
-  let controlType = "";
+  let controlType = '';
   try {
-    controlType = (await this.sendCommand("getProperty", { elementId, property: "ControlType" })) as string;
+    controlType = (await this.sendCommand('getProperty', {elementId, property: 'ControlType'})) as string;
   } catch {
     // not fatal — fall through, we just won't know the type
   }
-  const isMenuItem = controlType === "MenuItem" || controlType === "Menu" || controlType === "MenuBar";
+  const isMenuItem = controlType === 'MenuItem' || controlType === 'Menu' || controlType === 'MenuBar';
 
   if (!isMenuItem) {
     const focusCondition = andCondition(
-      propertyCondition("IsKeyboardFocusable", true),
-      orCondition(propertyCondition("ControlType", "Pane"), propertyCondition("ControlType", "Window")),
+      propertyCondition('IsKeyboardFocusable', true),
+      orCondition(propertyCondition('ControlType', 'Pane'), propertyCondition('ControlType', 'Window')),
     );
 
     try {
-      const focusableElementId = (await this.sendCommand("findElement", {
-        scope: "ancestors-or-self",
+      const focusableElementId = (await this.sendCommand('findElement', {
+        scope: 'ancestors-or-self',
         condition: focusCondition,
         contextElementId: elementId,
       })) as string | null;
       if (focusableElementId) {
-        await this.sendCommand("setFocus", { elementId: focusableElementId.trim() });
+        await this.sendCommand('setFocus', {elementId: focusableElementId.trim()});
       }
     } catch {
       // ignore if it fails, focus may fail if there is a forced popup window
@@ -400,26 +400,26 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
   };
 
   try {
-    const clickablePoint = (await this.sendCommand("getProperty", { elementId, property: "ClickablePoint" })) as {
+    const clickablePoint = (await this.sendCommand('getProperty', {elementId, property: 'ClickablePoint'})) as {
       x: number;
       y: number;
     };
     if (
       clickablePoint &&
-      typeof clickablePoint === "object" &&
+      typeof clickablePoint === 'object' &&
       Number.isFinite(clickablePoint.x) &&
       Number.isFinite(clickablePoint.y)
     ) {
       coordinates.x = clickablePoint.x;
       coordinates.y = clickablePoint.y;
     } else {
-      throw new Error("Invalid clickable point");
+      throw new Error('Invalid clickable point');
     }
   } catch (err) {
     if (isFatalElementError(err)) {
       throw err;
     }
-    const rect = (await this.sendCommand("getRect", { elementId })) as RectResult;
+    const rect = (await this.sendCommand('getRect', {elementId})) as RectResult;
     if (!isNonEmptyRect(rect)) {
       throw new errors.ElementNotInteractableError(
         `Element '${elementId}' has an empty bounding rectangle and cannot be clicked.`,
@@ -434,7 +434,7 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
   // into an interpolated path via delayBeforeClick + smoothPointerMove.
   const moveDuration = isMenuItem ? 0 : (this.caps.delayBeforeClick ?? 0);
   this.log.debug(
-    `click(${elementId}) controlType=${controlType || "?"} coords=(${coordinates.x},${coordinates.y}) menu=${isMenuItem}`,
+    `click(${elementId}) controlType=${controlType || '?'} coords=(${coordinates.x},${coordinates.y}) menu=${isMenuItem}`,
   );
   await mouseMoveAbsolute(coordinates.x!, coordinates.y!, moveDuration, easingFunction);
 
@@ -452,7 +452,7 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
     // to the final position; otherwise the stale coord lands on the
     // sibling item below/above the target.
     try {
-      const refreshed = (await this.sendCommand("getProperty", { elementId, property: "ClickablePoint" })) as {
+      const refreshed = (await this.sendCommand('getProperty', {elementId, property: 'ClickablePoint'})) as {
         x: number;
         y: number;
       };
@@ -503,11 +503,11 @@ export async function getElementScreenshot(this: AppiumWincoreDriver, elementId:
   if (this.isIEContext()) {
     throw new errors.NotYetImplementedError();
   }
-  const rootId = ((await this.sendCommand("saveRootElementToTable", {})) as string)?.trim();
+  const rootId = ((await this.sendCommand('saveRootElementToTable', {})) as string)?.trim();
   if (!rootId) {
-    throw new errors.NoSuchWindowError("No active window found for this session.");
+    throw new errors.NoSuchWindowError('No active window found for this session.');
   }
-  return (await this.sendCommand("getElementScreenshot", { elementId })) as string;
+  return (await this.sendCommand('getElementScreenshot', {elementId})) as string;
 }
 
 /**
@@ -518,19 +518,19 @@ export async function getElementScreenshot(this: AppiumWincoreDriver, elementId:
  */
 export async function setFrame(this: AppiumWincoreDriver, id: null | number | Record<string, string>): Promise<void> {
   if (!this.isIEContext()) {
-    throw new errors.NotImplementedError("setFrame is only supported in IE context");
+    throw new errors.NotImplementedError('setFrame is only supported in IE context');
   }
   if (id === null) {
     await this.ieSession!.switchToDefaultContent();
     return;
   }
-  if (typeof id === "number") {
+  if (typeof id === 'number') {
     await this.ieSession!.switchToFrame(id);
     return;
   }
   const elementId = id[W3C_ELEMENT_KEY];
   if (!elementId) {
-    throw new errors.InvalidArgumentError("Invalid frame reference: missing element key");
+    throw new errors.InvalidArgumentError('Invalid frame reference: missing element key');
   }
   await this.ieSession!.switchToFrameByElement(elementId);
 }
@@ -542,7 +542,7 @@ export async function setFrame(this: AppiumWincoreDriver, id: null | number | Re
  */
 export async function switchToParentFrame(this: AppiumWincoreDriver): Promise<void> {
   if (!this.isIEContext()) {
-    throw new errors.NotImplementedError("switchToParentFrame is only supported in IE context");
+    throw new errors.NotImplementedError('switchToParentFrame is only supported in IE context');
   }
   await this.ieSession!.switchToDefaultContent();
 }
