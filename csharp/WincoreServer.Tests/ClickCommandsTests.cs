@@ -467,6 +467,25 @@ public class ClickCommandsTests
     }
 
     [Fact]
+    public void Provider_FocusFailingWithAnyExceptionType_OnALiveElement_StillClicks()
+    {
+        // An out-of-process bridge: not one of the UIA interop exception types.
+        var p = new ClickProvider { FindFirstThrows = new IOException("pipe broken"), ClickablePoint = new { x = 1.0, y = 2.0 } };
+
+        var result = (ClickPoint)ResolveProviderClickPoint(p, "cp:1", default)!;
+
+        Assert.Equal((1d, 2d), (result.X, result.Y));
+    }
+
+    [Fact]
+    public void Provider_FocusFailing_OnAGoneElement_Propagates()
+    {
+        var p = new ClickProvider { FindFirstThrows = new IOException("pipe broken"), Alive = false };
+
+        Assert.Throws<IOException>(() => ResolveProviderClickPoint(p, "cp:1", default));
+    }
+
+    [Fact]
     public void Provider_FailingRead_OnAGoneElement_Propagates()
     {
         var p = new ClickProvider { UnmappedThrows = true, Alive = false };
@@ -537,9 +556,12 @@ public class ClickCommandsTests
         public bool AutoRouteStandardFind => false;
         public bool AutoSwapsPageSource => false;
 
+        public Exception? FindFirstThrows { get; set; }
+
         public string? FindFirst(string rootElementId, ConditionDto condition, string scope)
         {
             Calls.Add($"FindFirst:{rootElementId}:{scope}");
+            if (FindFirstThrows != null) throw FindFirstThrows;
             return FocusId;
         }
 

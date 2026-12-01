@@ -67,7 +67,8 @@ public static class ClickCommands
             {
                 // Focus may be refused (forced popup window) or an ancestor may be gone (a
                 // closing popup, a rebuilt WPF peer). The target itself is re-read next, so
-                // only its own staleness fails the click.
+                // only its own staleness fails the click. Provider targets swallow plugin
+                // failures of any type themselves, gated on IsAlive.
             }
         }
 
@@ -361,10 +362,20 @@ public static class ClickCommands
 
         public void PrepareWindow()
         {
-            var focusId = _provider.FindFirst(_elementId, FocusCondition, "ancestors-or-self");
-            if (!string.IsNullOrEmpty(focusId))
+            // Plugin code may fail with any exception type (an out-of-process bridge's
+            // IOException, a plugin-defined exception): that is a refused focus, not a failed
+            // click, while the element itself is still alive.
+            try
             {
-                _provider.RequestFocus(focusId);
+                var focusId = _provider.FindFirst(_elementId, FocusCondition, "ancestors-or-self");
+                if (!string.IsNullOrEmpty(focusId))
+                {
+                    _provider.RequestFocus(focusId);
+                }
+            }
+            catch (Exception) when (_provider.IsAlive(_elementId))
+            {
+                // Best effort, as for UIA targets.
             }
         }
 
