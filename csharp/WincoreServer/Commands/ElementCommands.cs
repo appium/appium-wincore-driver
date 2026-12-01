@@ -26,40 +26,16 @@ public static class ElementCommands
         // Special case: ControlType returns programmatic name (integer ID -> name)
         if (propertyName.Equals("ControlType", StringComparison.OrdinalIgnoreCase))
         {
-            var ctId = element.CurrentControlType;
-            return ConditionBuilder.ControlTypeNameById.TryGetValue(ctId, out var name) ? name : ctId.ToString();
+            return ControlTypeName(element.CurrentControlType);
         }
 
-        // Special case: ClickablePoint returns JSON object. Three-tier fallback
-        // mirrors FlaUI's TryGetClickablePoint
-        // (FlaUI.UIA3/UIA3FrameworkAutomationElement.cs:147-176):
-        //   1. Live IUIAutomationElement.GetClickablePoint.
-        //   2. Cached UIA_ClickablePointPropertyId (SAFEARRAY of 2 doubles).
-        //   3. Throw → client falls back to bounding-rect centre.
-        // WPF providers sometimes return BOOL=FALSE from the live call under
-        // contention even when the cached property value is still present.
+        // Special case: ClickablePoint returns JSON object; no point → throw, and the
+        // client falls back to the bounding-rect centre.
         if (propertyName.Equals("ClickablePoint", StringComparison.OrdinalIgnoreCase))
         {
-            var gotClickable = element.GetClickablePoint(out var pt);
-            if (gotClickable != 0)
-            {
-                return new { x = (double)pt.x, y = (double)pt.y };
-            }
-
-            try
-            {
-                var cachedValue = element.GetCurrentPropertyValue(UIA.ClickablePointPropertyId);
-                if (cachedValue is double[] arr && arr.Length >= 2)
-                {
-                    return new { x = arr[0], y = arr[1] };
-                }
-            }
-            catch
-            {
-                // fall through to the throw below
-            }
-
-            throw new InvalidOperationException("Element does not have a clickable point.");
+            return TryGetClickablePoint(element, out var x, out var y)
+                ? new { x, y }
+                : throw new InvalidOperationException("Element does not have a clickable point.");
         }
 
         // Special case: ExpandCollapseState returns the readable enum name, used by the
@@ -113,9 +89,57 @@ public static class ElementCommands
     }
 
     public static object? GetTagName(SessionState state, IUIAutomationElement element, JsonElement parameters)
+        => ControlTypeName(element.CurrentControlType);
+
+    /// <summary>Programmatic name of a UIA control type ("Button"), or the numeric id when unknown.</summary>
+    internal static string ControlTypeName(int controlTypeId) =>
+        ConditionBuilder.ControlTypeNameById.TryGetValue(controlTypeId, out var name) ? name : controlTypeId.ToString();
+
+    /// <summary>
+    /// Reads an element's clickable point, mirroring FlaUI's TryGetClickablePoint
+    /// (FlaUI.UIA3/UIA3FrameworkAutomationElement.cs:147-176):
+    /// <list type="number">
+    /// <item>Live <c>IUIAutomationElement.GetClickablePoint</c>.</item>
+    /// <item>The <c>ClickablePoint</c> property value (SAFEARRAY of 2 doubles). WPF providers
+    /// sometimes answer FALSE from the live call under contention while the property still
+    /// holds the point. Skipped with <paramref name="liveOnly"/>.</item>
+    /// </list>
+    /// A provider failing either call (E_FAIL, UIA_E_NOTSUPPORTED from legacy or Java
+    /// providers) counts as "no point"; only a vanished element or window propagates.
+    /// </summary>
+    internal static bool TryGetClickablePoint(IUIAutomationElement element, out double x, out double y, bool liveOnly = false)
     {
-        var ctId = element.CurrentControlType;
-        return ConditionBuilder.ControlTypeNameById.TryGetValue(ctId, out var name) ? name : ctId.ToString();
+        try
+        {
+            if (element.GetClickablePoint(out var pt) != 0)
+            {
+                (x, y) = (pt.x, pt.y);
+                return true;
+            }
+        }
+        catch (Exception ex) when (!ClickCommands.IsFatal(ex))
+        {
+            // No live point: try the property value.
+        }
+
+        if (!liveOnly)
+        {
+            try
+            {
+                if (element.GetCurrentPropertyValue(UIA.ClickablePointPropertyId) is double[] { Length: >= 2 } arr)
+                {
+                    (x, y) = (arr[0], arr[1]);
+                    return true;
+                }
+            }
+            catch (Exception ex) when (!ClickCommands.IsFatal(ex))
+            {
+                // No point at all.
+            }
+        }
+
+        (x, y) = (0, 0);
+        return false;
     }
 
     public static object? GetText(SessionState state, IUIAutomationElement element, JsonElement parameters)

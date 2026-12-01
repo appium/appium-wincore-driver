@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Wincore.ServerSdk;
@@ -19,15 +20,16 @@ namespace WincoreServer.Commands;
 /// open popup they live in.</item>
 /// <item>Restore the top-level window if it is minimized, then focus the nearest
 /// keyboard-focusable Pane/Window ancestor-or-self. Best effort: a forced popup can refuse
-/// focus and the click must still go ahead.</item>
-/// <item>If the element is off-screen, scroll it into view (ScrollItemPattern) and wait
-/// for it to report on-screen. Still off-screen → <see cref="ElementNotInteractableException"/>
-/// carrying the scroll failure, so the reason reaches the user's error, not a debug log.</item>
-/// <item>Clickable point, else the bounding-rectangle centre. Neither usable →
-/// <see cref="ElementNotInteractableException"/> instead of clicking (0, 0).</item>
+/// focus, an ancestor can vanish mid-walk, and the click must still go ahead.</item>
+/// <item><see cref="EnsureOnScreen"/>: scroll an off-screen element into view and wait for
+/// it to report on-screen.</item>
+/// <item><see cref="ResolvePoint"/>: clickable point, else the bounding-rectangle centre.
+/// An element still reporting off-screen is clicked only when it has a live clickable
+/// point (UIA computes one only for a visible point).</item>
 /// </list>
-/// A vanished element / window is never swallowed: it surfaces as the usual stale-element
-/// or no-such-window error.
+/// Nothing usable → <see cref="ElementNotInteractableException"/> instead of clicking (0, 0)
+/// or an unrelated control. A vanished target or window is never swallowed: it surfaces as
+/// the usual stale-element or no-such-window error.
 /// </summary>
 public static class ClickCommands
 {
@@ -40,10 +42,15 @@ public static class ClickCommands
     /// <summary>Result sent to the client.</summary>
     public sealed record ClickPoint(double X, double Y, string ControlType, bool IsMenuItem, bool Scrolled);
 
-    // Virtualising containers (WPF VirtualizingStackPanel, list views) realise and lay out
-    // the item asynchronously after ScrollIntoView returns; IsOffscreen lags behind.
-    internal static int ScrollSettlePolls = 10;
-    internal static int ScrollSettlePollMs = 25;
+    // IsOffscreen lags reality: virtualising containers (WPF VirtualizingStackPanel, list
+    // views) realise the item asynchronously after ScrollIntoView, and a just-restored
+    // window, popup or tab is still laying out.
+    internal static int OnScreenPolls = 10;
+    internal static int OnScreenPollMs = 25;
+
+    // Total wait for a minimized window to restore. The request loop is synchronous, so a
+    // window that ignores SW_RESTORE (hung, or elevated under UIPI) must not stall it long.
+    internal static int RestoreBudgetMs = 400;
 
     internal static ClickPoint Resolve(IClickTarget target)
     {
@@ -52,57 +59,83 @@ public static class ClickCommands
 
         if (!isMenuItem)
         {
-            BestEffort(target.PrepareWindow);
-        }
-
-        var scrolled = false;
-        if (target.IsOffscreen())
-        {
-            string? scrollFailure = null;
             try
             {
-                target.ScrollIntoView();
-                scrolled = true;
+                target.PrepareWindow();
             }
-            catch (Exception ex) when (!IsFatal(ex))
+            catch (Exception)
             {
-                scrollFailure = ex.Message;
-            }
-
-            var stillOffscreen = true;
-            for (var poll = 0; poll <= ScrollSettlePolls; poll++)
-            {
-                if (!target.IsOffscreen())
-                {
-                    stillOffscreen = false;
-                    break;
-                }
-                if (scrollFailure != null || poll == ScrollSettlePolls) break;
-                Thread.Sleep(ScrollSettlePollMs);
-            }
-
-            if (stillOffscreen)
-            {
-                throw new ElementNotInteractableException(scrollFailure != null
-                    ? $"Element is off-screen and could not be scrolled into view: {scrollFailure}"
-                    : "Element is off-screen and is still off-screen after scrolling it into view " +
-                      "(e.g. its window is minimized or hidden, or it is clipped by its container).");
+                // Focus may be refused (forced popup window) or an ancestor may be gone (a
+                // closing popup, a rebuilt WPF peer). The target itself is re-read next, so
+                // only its own staleness fails the click.
             }
         }
 
-        var point = target.ClickablePoint();
-        if (point is not { } p)
+        var offscreenReason = EnsureOnScreen(target, out var scrolled);
+        var (x, y) = ResolvePoint(target, offscreenReason);
+        return new ClickPoint(x, y, controlType, isMenuItem, scrolled);
+    }
+
+    /// <summary>
+    /// Scrolls an off-screen element into view and waits for it to report on-screen.
+    /// Returns null once it does, else the reason it is still off-screen.
+    /// </summary>
+    internal static string? EnsureOnScreen(IClickTarget target, out bool scrolled)
+    {
+        scrolled = false;
+        if (!target.IsOffscreen()) return null;
+
+        string? scrollFailure = null;
+        try
         {
-            var rect = target.BoundingRect();
-            if (rect is not { } r || !IsUsableRect(r))
-            {
-                throw new ElementNotInteractableException(
-                    "Element has no clickable point and an empty bounding rectangle, so it cannot be clicked.");
-            }
-            p = (r.X + r.Width / 2, r.Y + r.Height / 2);
+            target.ScrollIntoView();
+            scrolled = true;
+        }
+        catch (Exception ex) when (!IsFatal(ex))
+        {
+            // Normal for elements without ScrollItemPattern (buttons, edits). Still poll:
+            // the element may only be waiting for its window or popup to finish layout.
+            scrollFailure = ex.Message;
         }
 
-        return new ClickPoint(p.X, p.Y, controlType, isMenuItem, scrolled);
+        for (var poll = 0; poll < OnScreenPolls; poll++)
+        {
+            Thread.Sleep(OnScreenPollMs);
+            if (!target.IsOffscreen()) return null;
+        }
+
+        return scrollFailure != null
+            ? $"Element is off-screen and could not be scrolled into view: {scrollFailure}"
+            : "Element is off-screen and is still off-screen after scrolling it into view " +
+              "(e.g. its window is minimized or hidden, or it is clipped by its container).";
+    }
+
+    /// <summary>
+    /// Clickable point, else the bounding-rectangle centre. For an element still reporting
+    /// off-screen (<paramref name="offscreenReason"/> set) only a live clickable point counts:
+    /// some providers report IsOffscreen=true for visible elements, but UIA computes a live
+    /// point only for a visible one, while the rectangle of a scrolled-away item is not.
+    /// </summary>
+    internal static (double X, double Y) ResolvePoint(IClickTarget target, string? offscreenReason)
+    {
+        if (target.ClickablePoint(liveOnly: offscreenReason != null) is { } point
+            && IsUsablePoint(point.X, point.Y))
+        {
+            return point;
+        }
+
+        if (offscreenReason != null)
+        {
+            throw new ElementNotInteractableException(offscreenReason);
+        }
+
+        if (target.BoundingRect() is { } r && IsUsableRect(r))
+        {
+            return (r.X + r.Width / 2, r.Y + r.Height / 2);
+        }
+
+        throw new ElementNotInteractableException(
+            "Element has no clickable point and an empty bounding rectangle, so it cannot be clicked.");
     }
 
     internal readonly record struct Rect(double X, double Y, double Width, double Height);
@@ -118,21 +151,10 @@ public static class ClickCommands
     internal static bool IsFatal(Exception ex) => JsonRpcServer.ToErrorCode(ex, () => false) is
         ErrorCodes.ElementNotFound or ErrorCodes.ElementNotAvailable or ErrorCodes.NoSuchWindow;
 
-    private static void BestEffort(Action action)
-    {
-        try
-        {
-            action();
-        }
-        catch (Exception ex) when (!IsFatal(ex))
-        {
-            // Focus may be refused (forced popup window); the click proceeds regardless.
-        }
-    }
-
     /// <summary>What <see cref="Resolve"/> needs from an element, per tree kind.</summary>
     internal interface IClickTarget
     {
+        /// <summary>Control type name, or "" when the element does not report one.</summary>
         string ControlType();
 
         /// <summary>Restore a minimized top-level window and focus the element's Pane/Window.</summary>
@@ -143,31 +165,31 @@ public static class ClickCommands
         /// <summary>Throws when the element cannot be scrolled (no ScrollItemPattern).</summary>
         void ScrollIntoView();
 
-        /// <summary>Null when the element has no usable clickable point.</summary>
-        (double X, double Y)? ClickablePoint();
+        /// <summary>
+        /// Null when the element has no clickable point. <paramref name="liveOnly"/> skips
+        /// any fallback that may hold a stale point.
+        /// </summary>
+        (double X, double Y)? ClickablePoint(bool liveOnly);
 
         Rect? BoundingRect();
     }
 
     internal sealed class UiaClickTarget : IClickTarget
     {
-        private readonly SessionState _state;
         private readonly IUIAutomationElement _element;
         private readonly Func<IUIAutomationElement, IUIAutomationElement?> _parentOf;
 
         public UiaClickTarget(SessionState state, IUIAutomationElement element,
             Func<IUIAutomationElement, IUIAutomationElement?>? parentOf = null)
         {
-            _state = state;
             _element = element;
             _parentOf = parentOf ?? (el => (state.TreeWalker ?? state.Automation.ControlViewWalker).GetParentElement(el));
         }
 
-        public string ControlType()
-        {
-            var id = Convert.ToInt32(_element.GetCurrentPropertyValue(UIA.ControlTypePropertyId));
-            return ConditionBuilder.ControlTypeNameById.TryGetValue(id, out var name) ? name : id.ToString();
-        }
+        // GetCurrentPropertyValue rather than CurrentControlType: one code path for every
+        // property this target reads.
+        public string ControlType() =>
+            ElementCommands.ControlTypeName(Convert.ToInt32(_element.GetCurrentPropertyValue(UIA.ControlTypePropertyId)));
 
         public void PrepareWindow()
         {
@@ -212,21 +234,27 @@ public static class ClickCommands
 
         /// <summary>
         /// SW_RESTORE, not WindowPattern Normal: a window minimized from maximized must come
-        /// back maximized, which a "Normal" request would undo. Waits (bounded) for the
-        /// window to leave the iconic state so the clickable point is read after layout.
+        /// back maximized, which a "Normal" request would undo. Waits at most
+        /// <see cref="RestoreBudgetMs"/> for the window to leave the iconic state; whether
+        /// its content is on-screen yet is <see cref="EnsureOnScreen"/>'s job.
         /// </summary>
         private static void RestoreIfMinimized(IntPtr hwnd)
         {
             var root = GetAncestor(hwnd, GA_ROOT);
             if (root == IntPtr.Zero || !IsIconic(root)) return;
 
-            for (var attempt = 0; attempt < 3 && IsIconic(root); attempt++)
+            ShowWindow(root, SW_RESTORE);
+            var elapsed = Stopwatch.StartNew();
+            var resent = false;
+            while (IsIconic(root) && elapsed.ElapsedMilliseconds < RestoreBudgetMs)
             {
-                // A restore sent while a minimize animation is still running can be dropped.
-                ShowWindow(root, SW_RESTORE);
-                for (var poll = 0; poll < 20 && IsIconic(root); poll++)
+                Thread.Sleep(25);
+                // A restore sent while a minimize animation is still running can be
+                // dropped: re-send once, halfway through the budget.
+                if (!resent && elapsed.ElapsedMilliseconds >= RestoreBudgetMs / 2 && IsIconic(root))
                 {
-                    Thread.Sleep(25);
+                    ShowWindow(root, SW_RESTORE);
+                    resent = true;
                 }
             }
         }
@@ -237,29 +265,8 @@ public static class ClickCommands
             PatternCommands.Require<IUIAutomationScrollItemPattern>(_element, UIA.ScrollItemPatternId, "ScrollItemPattern")
                 .ScrollIntoView();
 
-        public (double X, double Y)? ClickablePoint()
-        {
-            // Same tiers as getProperty ClickablePoint: the live call, then the property
-            // value (WPF sometimes answers FALSE live under contention while the property
-            // still holds the point).
-            if (_element.GetClickablePoint(out var pt) != 0 && IsUsablePoint(pt.x, pt.y))
-            {
-                return (pt.x, pt.y);
-            }
-            try
-            {
-                if (_element.GetCurrentPropertyValue(UIA.ClickablePointPropertyId) is double[] { Length: >= 2 } arr
-                    && IsUsablePoint(arr[0], arr[1]))
-                {
-                    return (arr[0], arr[1]);
-                }
-            }
-            catch (Exception ex) when (!IsFatal(ex))
-            {
-                // No clickable point: fall back to the rectangle.
-            }
-            return null;
-        }
+        public (double X, double Y)? ClickablePoint(bool liveOnly) =>
+            ElementCommands.TryGetClickablePoint(_element, out var x, out var y, liveOnly) ? (x, y) : null;
 
         public Rect? BoundingRect()
         {
@@ -284,7 +291,8 @@ public static class ClickCommands
 
     /// <summary>
     /// Built only from existing <see cref="ITreeProvider"/> members, so every plugin gets
-    /// the server-side click path without an SDK change.
+    /// the server-side click path without an SDK change. <see cref="ITreeProvider.GetProperty"/>
+    /// may throw for names a provider does not map: a non-fatal failure reads as "unknown".
     /// </summary>
     internal sealed class ProviderClickTarget : IClickTarget
     {
@@ -314,10 +322,30 @@ public static class ClickCommands
             Value = JsonSerializer.SerializeToElement(value),
         };
 
-        public string ControlType() =>
-            _provider.GetProperty(_elementId, "ControlType") is string { Length: > 0 } type
-                ? type
-                : _provider.GetTagName(_elementId);
+        private object? TryGetProperty(string name)
+        {
+            try
+            {
+                return _provider.GetProperty(_elementId, name);
+            }
+            catch (Exception ex) when (!IsFatal(ex))
+            {
+                return null;
+            }
+        }
+
+        public string ControlType()
+        {
+            if (TryGetProperty("ControlType") is string { Length: > 0 } type) return type;
+            try
+            {
+                return _provider.GetTagName(_elementId) ?? "";
+            }
+            catch (Exception ex) when (!IsFatal(ex))
+            {
+                return "";
+            }
+        }
 
         public void PrepareWindow()
         {
@@ -328,7 +356,7 @@ public static class ClickCommands
             }
         }
 
-        public bool IsOffscreen() => _provider.GetProperty(_elementId, "IsOffscreen") switch
+        public bool IsOffscreen() => TryGetProperty("IsOffscreen") switch
         {
             bool b => b,
             string s => s.Equals("true", StringComparison.OrdinalIgnoreCase),
@@ -337,27 +365,22 @@ public static class ClickCommands
 
         public void ScrollIntoView() => _provider.ScrollIntoView(_elementId);
 
-        public (double X, double Y)? ClickablePoint()
-        {
-            object? value;
-            try
-            {
-                value = _provider.GetProperty(_elementId, "ClickablePoint");
-            }
-            catch (Exception ex) when (!IsFatal(ex))
-            {
-                return null;
-            }
-            return ReadNumbers(value, "x", "y") is [var x, var y] && IsUsablePoint(x, y) ? (x, y) : null;
-        }
+        // A provider's point comes straight from its own runtime; there is no stale tier
+        // to skip, so liveOnly changes nothing here.
+        public (double X, double Y)? ClickablePoint(bool liveOnly) =>
+            ReadNumbers(TryGetProperty("ClickablePoint"), "x", "y") is [var x, var y] ? (x, y) : null;
 
         public Rect? BoundingRect() =>
             ReadNumbers(_provider.GetRect(_elementId), "x", "y", "width", "height") is [var x, var y, var w, var h]
                 ? new Rect(x, y, w, h)
                 : null;
 
-        /// <summary>Reads named numeric members of whatever object shape the provider returned.</summary>
-        private static double[]? ReadNumbers(object? value, params string[] names)
+        /// <summary>
+        /// Reads named numeric members of whatever object shape the provider returned. Names
+        /// match case-insensitively: a record <c>Rect(X, Y, Width, Height)</c> serialises as
+        /// PascalCase, while the SDK documents <c>{ x, y, width, height }</c>.
+        /// </summary>
+        internal static double[]? ReadNumbers(object? value, params string[] names)
         {
             if (value == null) return null;
             var json = value as JsonElement? ?? JsonSerializer.SerializeToElement(value);
@@ -366,10 +389,17 @@ public static class ClickCommands
             var result = new double[names.Length];
             for (var i = 0; i < names.Length; i++)
             {
-                if (!json.TryGetProperty(names[i], out var prop) || !prop.TryGetDouble(out result[i]))
+                var found = false;
+                foreach (var prop in json.EnumerateObject())
                 {
-                    return null;
+                    if (prop.Name.Equals(names[i], StringComparison.OrdinalIgnoreCase)
+                        && prop.Value.TryGetDouble(out result[i]))
+                    {
+                        found = true;
+                        break;
+                    }
                 }
+                if (!found) return null;
             }
             return result;
         }

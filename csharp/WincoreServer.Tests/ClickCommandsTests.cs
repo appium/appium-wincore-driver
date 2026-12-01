@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Runtime.InteropServices;
 using System.Xml;
 using Wincore.ServerSdk;
 using WincoreServer.Commands;
@@ -17,10 +17,12 @@ namespace WincoreServer.Tests;
 /// </summary>
 public class ClickCommandsTests
 {
+    private const int Polls = 2;
+
     static ClickCommandsTests()
     {
-        ScrollSettlePolls = 2;
-        ScrollSettlePollMs = 1;
+        OnScreenPolls = Polls;
+        OnScreenPollMs = 1;
     }
 
     /// <summary>Scriptable click target recording every step the algorithm takes.</summary>
@@ -30,9 +32,14 @@ public class ClickCommandsTests
         public string Type { get; set; } = "Button";
         public Queue<bool> Offscreen { get; } = new();
         public bool OffscreenDefault { get; set; }
+        public Exception? OffscreenThrows { get; set; }
         public Exception? ScrollThrows { get; set; }
         public Exception? PrepareThrows { get; set; }
         public (double X, double Y)? Point { get; set; } = (10, 20);
+
+        /// <summary>False: the point only comes from a fallback tier, not the live call.</summary>
+        public bool PointIsLive { get; set; } = true;
+
         public Rect? RectValue { get; set; } = new Rect(0, 0, 100, 40);
 
         public string ControlType() { Calls.Add("ControlType"); return Type; }
@@ -46,6 +53,7 @@ public class ClickCommandsTests
         public bool IsOffscreen()
         {
             Calls.Add("IsOffscreen");
+            if (OffscreenThrows != null) throw OffscreenThrows;
             return Offscreen.Count > 0 ? Offscreen.Dequeue() : OffscreenDefault;
         }
 
@@ -55,9 +63,16 @@ public class ClickCommandsTests
             if (ScrollThrows != null) throw ScrollThrows;
         }
 
-        public (double X, double Y)? ClickablePoint() { Calls.Add("ClickablePoint"); return Point; }
+        public (double X, double Y)? ClickablePoint(bool liveOnly)
+        {
+            Calls.Add(liveOnly ? "ClickablePoint:live" : "ClickablePoint");
+            return liveOnly && !PointIsLive ? null : Point;
+        }
+
         public Rect? BoundingRect() { Calls.Add("BoundingRect"); return RectValue; }
     }
+
+    private static int Count(FakeTarget t, string call) => t.Calls.Count(c => c == call);
 
     // ── algorithm ────────────────────────────────────────────────────────────
 
@@ -106,11 +121,24 @@ public class ClickCommandsTests
     }
 
     [Fact]
-    public void GoneElementDuringPreparation_Propagates()
+    public void GoneAncestorDuringPreparation_DoesNotFailTheClick()
     {
+        // A closing popup or a rebuilt WPF peer in the ancestor chain: the target is fine.
         var t = new FakeTarget { PrepareThrows = FakeElement.ElementNotAvailable() };
 
-        Assert.Throws<System.Runtime.InteropServices.COMException>(() => Resolve(t));
+        Assert.Equal(10, Resolve(t).X);
+    }
+
+    [Fact]
+    public void GoneTarget_Propagates()
+    {
+        var t = new FakeTarget
+        {
+            PrepareThrows = FakeElement.ElementNotAvailable(),
+            OffscreenThrows = FakeElement.ElementNotAvailable(),
+        };
+
+        Assert.Throws<COMException>(() => Resolve(t));
     }
 
     [Fact]
@@ -138,15 +166,52 @@ public class ClickCommandsTests
     }
 
     [Fact]
-    public void StillOffscreenAfterScrolling_Throws_WithoutResolvingAPoint()
+    public void Offscreen_ScrollUnsupported_StillPollsUntilLayoutCatchesUp()
     {
-        var t = new FakeTarget { OffscreenDefault = true };
+        // A button right after a window restore: no ScrollItemPattern, on-screen a moment later.
+        var t = new FakeTarget { ScrollThrows = new InvalidOperationException("Element does not support ScrollItemPattern.") };
+        t.Offscreen.Enqueue(true);
+        t.Offscreen.Enqueue(true);
+        t.Offscreen.Enqueue(false);
+
+        var result = Resolve(t);
+
+        Assert.False(result.Scrolled);
+        Assert.Equal(3, Count(t, "IsOffscreen"));
+        Assert.Contains("ClickablePoint", t.Calls);
+    }
+
+    [Fact]
+    public void StillOffscreen_WithoutALivePoint_Throws_WithoutUsingTheRect()
+    {
+        var t = new FakeTarget { OffscreenDefault = true, Point = null };
 
         var ex = Assert.Throws<ElementNotInteractableException>(() => Resolve(t));
 
         Assert.Contains("still off-screen after scrolling", ex.Message);
-        Assert.DoesNotContain("ClickablePoint", t.Calls);
+        Assert.Equal(1 + Polls, Count(t, "IsOffscreen"));
         Assert.DoesNotContain("BoundingRect", t.Calls);
+    }
+
+    [Fact]
+    public void StillOffscreen_WithOnlyAFallbackPoint_Throws()
+    {
+        var t = new FakeTarget { OffscreenDefault = true, PointIsLive = false };
+
+        Assert.Throws<ElementNotInteractableException>(() => Resolve(t));
+        Assert.Contains("ClickablePoint:live", t.Calls);
+    }
+
+    [Fact]
+    public void ReportsOffscreen_ButHasALiveClickablePoint_Clicks()
+    {
+        // IsOffscreen=true on a visible element: the live point is the stronger signal.
+        var t = new FakeTarget { OffscreenDefault = true, ScrollThrows = new NotSupportedException("no scroll") };
+
+        var result = Resolve(t);
+
+        Assert.Equal((10d, 20d), (result.X, result.Y));
+        Assert.Contains("ClickablePoint:live", t.Calls);
     }
 
     [Fact]
@@ -155,35 +220,22 @@ public class ClickCommandsTests
         var t = new FakeTarget
         {
             OffscreenDefault = true,
+            Point = null,
             ScrollThrows = new InvalidOperationException("Element does not support ScrollItemPattern."),
         };
 
         var ex = Assert.Throws<ElementNotInteractableException>(() => Resolve(t));
 
         Assert.Contains("could not be scrolled into view: Element does not support ScrollItemPattern.", ex.Message);
-        // No settle polling when the scroll itself failed: one re-check only.
-        Assert.Equal(2, t.Calls.Count(c => c == "IsOffscreen"));
     }
 
     [Fact]
-    public void Offscreen_ScrollFails_ButElementIsOnScreenAnyway_StillClicks()
-    {
-        var t = new FakeTarget { ScrollThrows = new NotSupportedException("no scroll") };
-        t.Offscreen.Enqueue(true);
-        t.Offscreen.Enqueue(false);
-
-        var result = Resolve(t);
-
-        Assert.False(result.Scrolled);
-        Assert.Equal(10, result.X);
-    }
-
-    [Fact]
-    public void GoneElementDuringScroll_Propagates()
+    public void GoneElementDuringScroll_Propagates_WithoutPolling()
     {
         var t = new FakeTarget { OffscreenDefault = true, ScrollThrows = new KeyNotFoundException() };
 
         Assert.Throws<KeyNotFoundException>(() => Resolve(t));
+        Assert.Equal(1, Count(t, "IsOffscreen"));
     }
 
     [Fact]
@@ -194,6 +246,14 @@ public class ClickCommandsTests
         var result = Resolve(t);
 
         Assert.Equal((-360d, 120d), (result.X, result.Y));
+    }
+
+    [Fact]
+    public void NonFinitePoint_FallsBackToRectCentre()
+    {
+        var t = new FakeTarget { Point = (double.NaN, 5) };
+
+        Assert.Equal((50d, 20d), (Resolve(t).X, Resolve(t).Y));
     }
 
     [Theory]
@@ -218,39 +278,62 @@ public class ClickCommandsTests
         el.Properties[UIA.IsKeyboardFocusablePropertyId] = false;
         el.Properties[UIA.NativeWindowHandlePropertyId] = 0;
         el.Fake.Members["get_CurrentBoundingRectangle"] = _ => new tagRECT { left = 10, top = 20, right = 50, bottom = 40 };
+        el.Fake.Members["GetClickablePoint"] = a => { a![0] = default(tagPOINT); return 0; };
         return el;
     }
 
-    private static object? ResolveUia(FakeElement el, Func<IUIAutomationElement, IUIAutomationElement?>? parentOf = null)
+    private static void LivePoint(FakeElement el, int x, int y) =>
+        el.Fake.Members["GetClickablePoint"] = a => { a![0] = new tagPOINT { x = x, y = y }; return 1; };
+
+    private static ClickPoint ResolveUia(FakeElement el, Func<IUIAutomationElement, IUIAutomationElement?>? parentOf = null)
+        => (ClickPoint)ResolveClickPoint(el, parentOf)!;
+
+    private static object? ResolveClickPoint(FakeElement el, Func<IUIAutomationElement, IUIAutomationElement?>? parentOf)
         => Resolve(new UiaClickTarget(new SessionState(), el.Element, parentOf ?? (_ => null)));
 
     [Fact]
     public void Uia_ReturnsTheLiveClickablePoint()
     {
         var el = UiaElement();
-        el.Fake.Members["GetClickablePoint"] = a => { a![0] = new tagPOINT { x = 7, y = 9 }; return 1; };
+        LivePoint(el, 7, 9);
 
-        var result = (ClickPoint)ResolveUia(el)!;
-
-        Assert.Equal(new ClickPoint(7, 9, "Button", false, false), result);
+        Assert.Equal(new ClickPoint(7, 9, "Button", false, false), ResolveUia(el));
     }
 
     [Fact]
     public void Uia_NoClickablePoint_FallsBackToBoundingRectangleCentre()
     {
-        var el = UiaElement();
-        el.Fake.Members["GetClickablePoint"] = a => { a![0] = default(tagPOINT); return 0; };
-
-        var result = (ClickPoint)ResolveUia(el)!;
+        var result = ResolveUia(UiaElement());
 
         Assert.Equal((30d, 30d), (result.X, result.Y));
+    }
+
+    [Fact]
+    public void Uia_FailingGetClickablePoint_FallsBackToTheRectangle()
+    {
+        // GetClickablePoint has no PreserveSig: a provider's E_FAIL arrives as a COMException.
+        var el = UiaElement();
+        el.Fake.Members["GetClickablePoint"] = _ => throw new COMException("E_FAIL", unchecked((int)0x80004005));
+
+        var result = ResolveUia(el);
+
+        Assert.Equal((30d, 30d), (result.X, result.Y));
+    }
+
+    [Fact]
+    public void Uia_GoneElementInGetClickablePoint_Propagates()
+    {
+        var el = UiaElement();
+        el.Fake.Members["GetClickablePoint"] = _ => throw FakeElement.ElementNotAvailable();
+
+        Assert.Throws<COMException>(() => ResolveUia(el));
     }
 
     [Fact]
     public void Uia_FocusesTheNearestFocusablePaneOrWindowAncestor()
     {
         var el = UiaElement();
-        el.Fake.Members["GetClickablePoint"] = a => { a![0] = new tagPOINT { x = 1, y = 1 }; return 1; };
+        LivePoint(el, 1, 1);
         var pane = UiaElement(UIA.PaneControlTypeId);
         pane.Properties[UIA.IsKeyboardFocusablePropertyId] = true;
         var focused = false;
@@ -265,25 +348,34 @@ public class ClickCommandsTests
     public void Uia_Offscreen_ScrollsWithScrollItemPattern()
     {
         var el = UiaElement(offscreen: true);
-        el.Fake.Members["GetClickablePoint"] = a => { a![0] = new tagPOINT { x = 3, y = 4 }; return 1; };
+        LivePoint(el, 3, 4);
         var (scroll, scrollFake) = UiaFake.Create<IUIAutomationScrollItemPattern>();
         scrollFake.Members["ScrollIntoView"] = _ => { el.Properties[UIA.IsOffscreenPropertyId] = false; return null; };
         el.Patterns[UIA.ScrollItemPatternId] = scroll;
 
-        var result = (ClickPoint)ResolveUia(el)!;
+        var result = ResolveUia(el);
 
         Assert.True(result.Scrolled);
         Assert.Equal((3d, 4d), (result.X, result.Y));
     }
 
     [Fact]
-    public void Uia_Offscreen_WithoutScrollItemPattern_Throws()
+    public void Uia_Offscreen_WithoutScrollItemPatternOrLivePoint_Throws()
     {
         var el = UiaElement(offscreen: true);
+        // A stale point in the property tier must not be trusted for an off-screen element.
+        el.Properties[UIA.ClickablePointPropertyId] = new[] { 5.0, 6.0 };
 
         var ex = Assert.Throws<ElementNotInteractableException>(() => ResolveUia(el));
 
         Assert.Contains("ScrollItemPattern", ex.Message);
+    }
+
+    [Fact]
+    public void Uia_ControlTypeName_IsSharedWithGetProperty()
+    {
+        Assert.Equal("Button", ElementCommands.ControlTypeName(UIA.ButtonControlTypeId));
+        Assert.Equal("123456", ElementCommands.ControlTypeName(123456));
     }
 
     // ── provider adapter ─────────────────────────────────────────────────────
@@ -311,13 +403,44 @@ public class ClickCommandsTests
     }
 
     [Fact]
-    public void Provider_OffscreenAsString_WithSdkDefaultScroll_Throws()
+    public void Provider_PascalCaseRecordRect_IsRead()
+    {
+        var p = new ClickProvider { Rect = new PascalRect(10, 50, 80, 40) };
+
+        var result = (ClickPoint)ResolveProviderClickPoint(p, "cp:1", default)!;
+
+        Assert.Equal((50d, 70d), (result.X, result.Y));
+    }
+
+    [Fact]
+    public void Provider_ThrowingForUnmappedProperties_StillClicks()
+    {
+        var p = new ClickProvider { UnmappedThrows = true };
+
+        var result = (ClickPoint)ResolveProviderClickPoint(p, "cp:1", default)!;
+
+        Assert.Equal("Button", result.ControlType);
+        Assert.False(result.Scrolled);
+    }
+
+    [Fact]
+    public void Provider_OffscreenWithSdkDefaultScroll_AndNoPoint_Throws()
     {
         var p = new ClickProvider { Offscreen = "True" };
 
         var ex = Assert.Throws<ElementNotInteractableException>(() => ResolveProviderClickPoint(p, "cp:1", default));
 
         Assert.Contains("does not support ScrollIntoView", ex.Message);
+    }
+
+    [Fact]
+    public void Provider_OffscreenWithSdkDefaultScroll_ButAClickablePoint_Clicks()
+    {
+        var p = new ClickProvider { Offscreen = true, ClickablePoint = new { x = 3.0, y = 4.0 } };
+
+        var result = (ClickPoint)ResolveProviderClickPoint(p, "cp:1", default)!;
+
+        Assert.Equal((3d, 4d), (result.X, result.Y));
     }
 
     [Fact]
@@ -336,6 +459,8 @@ public class ClickCommandsTests
             Server.JsonRpcServer.ToErrorCode(new ElementNotInteractableException("x"), () => true));
     }
 
+    private sealed record PascalRect(double X, double Y, double Width, double Height);
+
     /// <summary>Provider with only required members overridden; ScrollIntoView is the SDK default.</summary>
     private sealed class ClickProvider : ITreeProvider
     {
@@ -345,6 +470,9 @@ public class ClickCommandsTests
         public object? Offscreen { get; set; } = false;
         public object Rect { get; set; } = new { x = 10.0, y = 50.0, width = 80.0, height = 40.0 };
         public string? FocusId { get; set; }
+
+        /// <summary>GetProperty throws for ControlType / IsOffscreen, as a provider may for names it does not map.</summary>
+        public bool UnmappedThrows { get; set; }
 
         public string Name => "cp";
         public IReadOnlyList<string> ElementIdPrefixes { get; } = ["cp:"];
@@ -366,6 +494,8 @@ public class ClickCommandsTests
 
         public object? GetProperty(string elementId, string propertyName) => propertyName switch
         {
+            "ControlType" or "IsOffscreen" when UnmappedThrows =>
+                throw new ArgumentException($"Unknown property '{propertyName}'."),
             "ControlType" => "Button",
             "IsOffscreen" => Offscreen,
             "ClickablePoint" => ClickablePointThrows != null ? throw ClickablePointThrows : ClickablePoint,
