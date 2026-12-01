@@ -83,6 +83,16 @@ public class ConditionValueTests
     }
 
     [Theory]
+    [InlineData("PositionInSet", 30152)]
+    [InlineData("PositionInSetProperty", 30152)]
+    [InlineData("SizeOfSet", 30153)]
+    [InlineData("SizeOfSetProperty", 30153)]
+    public void PositionAndSizeOfSet_ResolveToUiaPropertyIds(string name, int expected)
+    {
+        Assert.Equal(expected, ConditionBuilder.GetPropertyId(name));
+    }
+
+    [Theory]
     [InlineData("\"Horizontal\"", 1)]
     [InlineData("\"vertical\"", 2)]
     [InlineData("1", 1)]
