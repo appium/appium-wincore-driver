@@ -345,6 +345,38 @@ public class ClickCommandsTests
     }
 
     [Fact]
+    public void Uia_AFragileAncestor_DoesNotStopTheWalk()
+    {
+        var el = UiaElement();
+        LivePoint(el, 1, 1);
+        var broken = new FakeElement();
+        broken.Fake.Members["GetCurrentPropertyValue"] = _ => throw new COMException("E_FAIL", unchecked((int)0x80004005));
+        var pane = UiaElement(UIA.PaneControlTypeId);
+        pane.Properties[UIA.IsKeyboardFocusablePropertyId] = true;
+        var focused = false;
+        pane.Fake.Members["SetFocus"] = _ => { focused = true; return null; };
+
+        ResolveUia(el, e => ReferenceEquals(e, el.Element) ? broken.Element
+            : ReferenceEquals(e, broken.Element) ? pane.Element : null);
+
+        Assert.True(focused);
+    }
+
+    [Fact]
+    public void Uia_AFailingParentLookup_KeepsWhatTheWalkFound()
+    {
+        var pane = UiaElement(UIA.PaneControlTypeId);
+        pane.Properties[UIA.IsKeyboardFocusablePropertyId] = true;
+        LivePoint(pane, 1, 1);
+        var focused = false;
+        pane.Fake.Members["SetFocus"] = _ => { focused = true; return null; };
+
+        ResolveUia(pane, _ => throw new COMException("E_FAIL", unchecked((int)0x80004005)));
+
+        Assert.True(focused);
+    }
+
+    [Fact]
     public void Uia_Offscreen_ScrollsWithScrollItemPattern()
     {
         var el = UiaElement(offscreen: true);
@@ -424,6 +456,25 @@ public class ClickCommandsTests
     }
 
     [Fact]
+    public void Provider_KeyNotFoundForAnUnmappedName_OnALiveElement_StillClicks()
+    {
+        // A dictionary lookup in the provider: not "element gone" while IsAlive says otherwise.
+        var p = new ClickProvider { UnmappedThrows = true, UnmappedException = new KeyNotFoundException("IsOffscreen") };
+
+        var result = (ClickPoint)ResolveProviderClickPoint(p, "cp:1", default)!;
+
+        Assert.Equal("Button", result.ControlType);
+    }
+
+    [Fact]
+    public void Provider_FailingRead_OnAGoneElement_Propagates()
+    {
+        var p = new ClickProvider { UnmappedThrows = true, Alive = false };
+
+        Assert.Throws<ArgumentException>(() => ResolveProviderClickPoint(p, "cp:1", default));
+    }
+
+    [Fact]
     public void Provider_OffscreenWithSdkDefaultScroll_AndNoPoint_Throws()
     {
         var p = new ClickProvider { Offscreen = "True" };
@@ -474,6 +525,9 @@ public class ClickCommandsTests
         /// <summary>GetProperty throws for ControlType / IsOffscreen, as a provider may for names it does not map.</summary>
         public bool UnmappedThrows { get; set; }
 
+        public Exception UnmappedException { get; set; } = new ArgumentException("Unknown property.");
+        public bool Alive { get; set; } = true;
+
         public string Name => "cp";
         public IReadOnlyList<string> ElementIdPrefixes { get; } = ["cp:"];
         public bool OwnsElementId(string elementId) => elementId.StartsWith("cp:", StringComparison.Ordinal);
@@ -494,8 +548,7 @@ public class ClickCommandsTests
 
         public object? GetProperty(string elementId, string propertyName) => propertyName switch
         {
-            "ControlType" or "IsOffscreen" when UnmappedThrows =>
-                throw new ArgumentException($"Unknown property '{propertyName}'."),
+            "ControlType" or "IsOffscreen" when UnmappedThrows => throw UnmappedException,
             "ControlType" => "Button",
             "IsOffscreen" => Offscreen,
             "ClickablePoint" => ClickablePointThrows != null ? throw ClickablePointThrows : ClickablePoint,
@@ -507,7 +560,7 @@ public class ClickCommandsTests
         public object GetRect(string elementId) => Rect;
         public string GetToggleState(string elementId) => "Off";
         public bool IsSelected(string elementId) => false;
-        public bool IsAlive(string elementId) => true;
+        public bool IsAlive(string elementId) => Alive;
         public void Invoke(string elementId) { }
         public void SetValue(string elementId, string value) { }
         public void Select(string elementId) { }

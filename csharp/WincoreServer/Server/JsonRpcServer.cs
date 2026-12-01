@@ -192,6 +192,14 @@ public class JsonRpcServer
     };
 
     /// <summary>
+    /// True when <paramref name="ex"/> reports the element or its window as gone (stale
+    /// element, unknown element id, closed window). Best-effort steps swallow other failures
+    /// but must let these through, so the caller sees the usual stale / no-such-window error.
+    /// </summary>
+    internal static bool IsGone(Exception ex) => ToErrorCode(ex, () => false) is
+        ErrorCodes.ElementNotFound or ErrorCodes.ElementNotAvailable or ErrorCodes.NoSuchWindow;
+
+    /// <summary>
     /// True when the session's root window no longer exists. <see cref="SessionState.GetLiveRoot"/>
     /// re-resolves the root from its HWND and only falls back to the cached element when that
     /// lookup fails, so a WPF window that rebuilt its automation peers is not reported as gone.

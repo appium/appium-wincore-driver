@@ -117,7 +117,7 @@ public static class ElementCommands
                 return true;
             }
         }
-        catch (Exception ex) when (!ClickCommands.IsFatal(ex))
+        catch (Exception ex) when (!JsonRpcServer.IsGone(ex))
         {
             // No live point: try the property value.
         }
@@ -132,7 +132,7 @@ public static class ElementCommands
                     return true;
                 }
             }
-            catch (Exception ex) when (!ClickCommands.IsFatal(ex))
+            catch (Exception ex) when (!JsonRpcServer.IsGone(ex))
             {
                 // No point at all.
             }

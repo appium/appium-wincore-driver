@@ -50,7 +50,7 @@ public static class ClickCommands
 
     // Total wait for a minimized window to restore. The request loop is synchronous, so a
     // window that ignores SW_RESTORE (hung, or elevated under UIPI) must not stall it long.
-    internal static int RestoreBudgetMs = 400;
+    internal const int RestoreBudgetMs = 400;
 
     internal static ClickPoint Resolve(IClickTarget target)
     {
@@ -63,7 +63,7 @@ public static class ClickCommands
             {
                 target.PrepareWindow();
             }
-            catch (Exception)
+            catch (Exception ex) when (UiaErrors.IsExpected(ex) || JsonRpcServer.IsGone(ex))
             {
                 // Focus may be refused (forced popup window) or an ancestor may be gone (a
                 // closing popup, a rebuilt WPF peer). The target itself is re-read next, so
@@ -91,7 +91,7 @@ public static class ClickCommands
             target.ScrollIntoView();
             scrolled = true;
         }
-        catch (Exception ex) when (!IsFatal(ex))
+        catch (Exception ex) when (!JsonRpcServer.IsGone(ex))
         {
             // Normal for elements without ScrollItemPattern (buttons, edits). Still poll:
             // the element may only be waiting for its window or popup to finish layout.
@@ -147,10 +147,6 @@ public static class ClickCommands
 
     internal static bool IsUsablePoint(double x, double y) => double.IsFinite(x) && double.IsFinite(y);
 
-    /// <summary>The element or its window is gone: the click must fail with that error.</summary>
-    internal static bool IsFatal(Exception ex) => JsonRpcServer.ToErrorCode(ex, () => false) is
-        ErrorCodes.ElementNotFound or ErrorCodes.ElementNotAvailable or ErrorCodes.NoSuchWindow;
-
     /// <summary>What <see cref="Resolve"/> needs from an element, per tree kind.</summary>
     internal interface IClickTarget
     {
@@ -193,27 +189,43 @@ public static class ClickCommands
 
         public void PrepareWindow()
         {
-            // One walk up the tree: the first keyboard-focusable Pane/Window is the focus
-            // target; the first native handle met identifies the top-level window.
+            // One walk up the tree: the first native handle met identifies the top-level
+            // window, restored right away; the first keyboard-focusable Pane/Window is the
+            // focus target. Each ancestor is read on its own, so one fragile ancestor neither
+            // loses what was already found nor leaves the window minimized.
             IUIAutomationElement? focusTarget = null;
-            var hwnd = IntPtr.Zero;
-            for (var el = _element; el != null && (focusTarget == null || hwnd == IntPtr.Zero); el = _parentOf(el))
+            var restored = false;
+            for (var el = _element; el != null && (focusTarget == null || !restored); el = ParentOrNull(el))
             {
-                if (hwnd == IntPtr.Zero)
+                if (!restored && TryRead(() => ReadHandle(el), out var hwnd) && hwnd != IntPtr.Zero)
                 {
-                    hwnd = ReadHandle(el);
+                    RestoreIfMinimized(hwnd);
+                    restored = true;
                 }
-                if (focusTarget == null && IsFocusablePaneOrWindow(el))
+                if (focusTarget == null && TryRead(() => IsFocusablePaneOrWindow(el), out var focusable) && focusable)
                 {
                     focusTarget = el;
                 }
             }
 
-            if (hwnd != IntPtr.Zero)
-            {
-                RestoreIfMinimized(hwnd);
-            }
             focusTarget?.SetFocus();
+        }
+
+        private IUIAutomationElement? ParentOrNull(IUIAutomationElement el) =>
+            TryRead(() => _parentOf(el), out var parent) ? parent : null;
+
+        private static bool TryRead<T>(Func<T> read, out T value)
+        {
+            try
+            {
+                value = read();
+                return true;
+            }
+            catch (Exception ex) when (UiaErrors.IsExpected(ex) || JsonRpcServer.IsGone(ex))
+            {
+                value = default!;
+                return false;
+            }
         }
 
         private static IntPtr ReadHandle(IUIAutomationElement el) =>
@@ -243,7 +255,9 @@ public static class ClickCommands
             var root = GetAncestor(hwnd, GA_ROOT);
             if (root == IntPtr.Zero || !IsIconic(root)) return;
 
-            ShowWindow(root, SW_RESTORE);
+            // ShowWindowAsync posts the request and returns: a hung target UI thread cannot
+            // block the synchronous request loop past the budget.
+            ShowWindowAsync(root, SW_RESTORE);
             var elapsed = Stopwatch.StartNew();
             var resent = false;
             while (IsIconic(root) && elapsed.ElapsedMilliseconds < RestoreBudgetMs)
@@ -253,7 +267,7 @@ public static class ClickCommands
                 // dropped: re-send once, halfway through the budget.
                 if (!resent && elapsed.ElapsedMilliseconds >= RestoreBudgetMs / 2 && IsIconic(root))
                 {
-                    ShowWindow(root, SW_RESTORE);
+                    ShowWindowAsync(root, SW_RESTORE);
                     resent = true;
                 }
             }
@@ -286,13 +300,16 @@ public static class ClickCommands
 
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool ShowWindow(IntPtr hwnd, int cmdShow);
+        private static extern bool ShowWindowAsync(IntPtr hwnd, int cmdShow);
     }
 
     /// <summary>
     /// Built only from existing <see cref="ITreeProvider"/> members, so every plugin gets
     /// the server-side click path without an SDK change. <see cref="ITreeProvider.GetProperty"/>
-    /// may throw for names a provider does not map: a non-fatal failure reads as "unknown".
+    /// may throw for names a provider does not map, with any exception type (a dictionary
+    /// lookup throws KeyNotFoundException): a failure reads as "unknown" while the provider
+    /// still reports the element alive. Whether it is gone is <see cref="ITreeProvider.IsAlive"/>'s
+    /// call, not the exception type's.
     /// </summary>
     internal sealed class ProviderClickTarget : IClickTarget
     {
@@ -322,30 +339,25 @@ public static class ClickCommands
             Value = JsonSerializer.SerializeToElement(value),
         };
 
-        private object? TryGetProperty(string name)
+        /// <summary>The read's value, or <paramref name="unknown"/> when it fails on a live element.</summary>
+        private T ReadOr<T>(Func<T> read, T unknown)
         {
             try
             {
-                return _provider.GetProperty(_elementId, name);
+                return read();
             }
-            catch (Exception ex) when (!IsFatal(ex))
+            catch (Exception) when (_provider.IsAlive(_elementId))
             {
-                return null;
+                return unknown;
             }
         }
 
-        public string ControlType()
-        {
-            if (TryGetProperty("ControlType") is string { Length: > 0 } type) return type;
-            try
-            {
-                return _provider.GetTagName(_elementId) ?? "";
-            }
-            catch (Exception ex) when (!IsFatal(ex))
-            {
-                return "";
-            }
-        }
+        private object? TryGetProperty(string name) => ReadOr(() => _provider.GetProperty(_elementId, name), null);
+
+        public string ControlType() =>
+            TryGetProperty("ControlType") is string { Length: > 0 } type
+                ? type
+                : ReadOr(() => _provider.GetTagName(_elementId) ?? "", "");
 
         public void PrepareWindow()
         {
