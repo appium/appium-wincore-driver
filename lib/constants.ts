@@ -1,22 +1,10 @@
+import type {Enum} from './types.js';
+
 export const MODIFY_FS_FEATURE = 'modify_fs';
 export const CHROMEDRIVER_ALLOW_ANY_EXECUTABLE_FEATURE = 'chromedriver_allow_any_executable';
 
 /** The npm package name. */
 export const MODULE_NAME = 'appium-wincore-driver';
-
-type Enumerate<N extends number, Acc extends number[] = []> = Acc['length'] extends N
-  ? Acc[number]
-  : Enumerate<N, [...Acc, Acc['length']]>;
-
-type IntRange<F extends number, T extends number> = Exclude<Enumerate<T>, Enumerate<F>> | T;
-
-type AllFlagsValue<N extends number, A extends any[] = []> = [N] extends [Partial<A>['length']]
-  ? A['length']
-  : UnionFlags<N, [0, ...A, ...A]>;
-type UnionFlags<N extends number, A extends any[] = []> = IntRange<0, AllFlagsValue<N, A>>;
-
-export type Enum<T> = T[keyof T];
-export type FlagsEnum<T> = Enum<T> extends number ? UnionFlags<Enum<T>> : never;
 
 export const Key = Object.freeze({
   NULL: '\uE000',

@@ -1,4 +1,4 @@
-import type {Enum} from '../../constants.js';
+import type {Enum} from '../../types.js';
 
 export const VirtualKey = Object.freeze({
   /** Left mouse button */

@@ -7,11 +7,11 @@ import type {Element} from '@appium/types';
 import {W3C_ELEMENT_KEY, errors} from 'appium/driver.js';
 import {sleep} from 'asyncbox';
 
-import type {Enum} from '../constants.js';
 import {ClickType, Key, MODIFY_FS_FEATURE} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
 import {orCondition, propertyCondition} from '../server/conditions.js';
 import type {RectResult} from '../server/protocol.js';
+import type {Enum} from '../types.js';
 import {parseUiaSelector} from '../uia-selector/parser.js';
 import type {VirtualKey} from '../winapi/types/index.js';
 import {KeyEventFlags} from '../winapi/types/index.js';

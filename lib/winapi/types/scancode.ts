@@ -1,4 +1,4 @@
-import type {Enum} from '../../constants.js';
+import type {Enum} from '../../types.js';
 
 export const ScanCode = Object.freeze({
   Esc: 0x01,

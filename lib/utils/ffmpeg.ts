@@ -9,6 +9,7 @@ import type {AppiumWincoreDriver} from '../driver.js';
 const FFMPEG_IDLE_TIMEOUT_MS = 30_000;
 const FFMPEG_RELEASE_URL = 'https://api.github.com/repos/GyanD/codexffmpeg/releases/latest';
 const FFMPEG_ARCHIVE_SUFFIX = 'full_build.zip';
+const FFMPEG_HINT = 'Set the ffmpegExecutablePath capability to use a local ffmpeg instead.';
 
 type Log = AppiumWincoreDriver['log'];
 type ReleaseAsset = {name: string; browser_download_url: string};
@@ -58,7 +59,7 @@ async function downloadFfmpeg(exePath: string, log: Log): Promise<void> {
         !isDirectory && path.basename(itemPath).toLowerCase() === 'ffmpeg.exe',
     );
     if (!found) {
-      throw new errors.UnknownError('ffmpeg.exe not found after extraction');
+      throw new errors.UnknownError(`ffmpeg.exe not found after extraction. ${FFMPEG_HINT}`);
     }
 
     log.info(`ffmpeg: moving binary to ${exePath}`);
@@ -75,14 +76,14 @@ async function fetchLatestAsset(log: Log): Promise<ReleaseAsset> {
   log.info(`ffmpeg: fetching latest release info from GitHub`);
   const res = await fetch(FFMPEG_RELEASE_URL, {headers: {accept: 'application/vnd.github+json'}});
   if (!res.ok) {
-    throw new errors.UnknownError(`Failed to fetch ffmpeg release: ${res.status}`);
+    throw new errors.UnknownError(`Failed to fetch ffmpeg release: ${res.status}. ${FFMPEG_HINT}`);
   }
 
   log.info(`ffmpeg: parsing release metadata`);
   const release = (await res.json()) as {assets?: ReleaseAsset[]};
   const asset = release.assets?.find((a) => a.name.endsWith(FFMPEG_ARCHIVE_SUFFIX));
   if (!asset?.browser_download_url) {
-    throw new errors.UnknownError(`No ffmpeg ${FFMPEG_ARCHIVE_SUFFIX} asset found in latest release`);
+    throw new errors.UnknownError(`No ffmpeg ${FFMPEG_ARCHIVE_SUFFIX} asset found in latest release. ${FFMPEG_HINT}`);
   }
   return asset;
 }
@@ -94,7 +95,7 @@ async function downloadAndExtract(asset: ReleaseAsset, destDir: string, log: Log
   const armIdleTimer = () => {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(
-      () => abort.abort(new Error(`ffmpeg download stalled for ${FFMPEG_IDLE_TIMEOUT_MS} ms`)),
+      () => abort.abort(new Error(`ffmpeg download stalled for ${FFMPEG_IDLE_TIMEOUT_MS} ms. ${FFMPEG_HINT}`)),
       FFMPEG_IDLE_TIMEOUT_MS,
     );
   };
@@ -121,7 +122,9 @@ async function downloadAndExtract(asset: ReleaseAsset, destDir: string, log: Log
     armIdleTimer();
     const download = await fetch(asset.browser_download_url, {signal: abort.signal});
     if (!download.ok || !download.body) {
-      throw new errors.UnknownError(`Failed to download ${asset.name}: ${download.status} ${download.statusText}`);
+      throw new errors.UnknownError(
+        `Failed to download ${asset.name}: ${download.status} ${download.statusText}. ${FFMPEG_HINT}`,
+      );
     }
 
     log.info(`ffmpeg: extracting archive`);
