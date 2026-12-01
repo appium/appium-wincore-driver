@@ -9,7 +9,7 @@ import type {
 } from '@appium/types';
 import type {Chromedriver} from 'appium-chromedriver';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import {BaseDriver, errors} from 'appium/driver.js';
+import {BaseDriver, errors, isErrorType} from 'appium/driver.js';
 import {system} from 'appium/support.js';
 
 import {locateElements} from './commands/find-via.js';
@@ -271,7 +271,13 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
       return [sessionId, caps];
     } catch (e) {
       await this.deleteSession();
-      throw e;
+      if (e instanceof Error) {
+        if (isErrorType(e, errors.SessionNotCreatedError) || isErrorType(e, errors.InvalidArgumentError)) {
+          throw e;
+        }
+        throw new errors.SessionNotCreatedError(e.message, e);
+      }
+      throw new errors.SessionNotCreatedError(String(e));
     }
   }
 
