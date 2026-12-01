@@ -3,6 +3,7 @@ using System.Xml;
 using Wincore.ServerSdk;
 using WincoreServer.Server;
 using WincoreServer.State;
+using WincoreServer.Uia3;
 using Xunit;
 
 namespace WincoreServer.Tests;
@@ -65,6 +66,44 @@ public class ElementRoutingTests
 
         Assert.Equal("""<Panel RuntimeId="fake:child" />""", result);
         Assert.Equal(["BuildPageSourceXml:fake:child"], _fake.Calls);
+    }
+
+    [Theory]
+    [InlineData(true, "45", "27")]
+    [InlineData(false, "0", "0")]
+    public void GetPageSource_ScopedUiaElementKeepsItsOwnTreeAndWindowOrigin(bool hasSessionRoot, string x, string y)
+    {
+        if (hasSessionRoot)
+        {
+            var window = new FakeElement();
+            window.Fake.Members["get_CurrentNativeWindowHandle"] = _ => IntPtr.Zero;
+            window.Fake.Members["FindFirstBuildCache"] = _ => window.Element;
+            window.Properties[UIA.BoundingRectanglePropertyId] = new double[] { 400, 250, 640, 480 };
+            _state.SetRoot(window.Element);
+        }
+
+        // A provider can claim this child HWND even though UIA minted the requested ID.
+        var child = new FakeElement();
+        _fake.OwnedWindow = new IntPtr(42);
+        child.Fake.Members["get_CurrentNativeWindowHandle"] = _ => _fake.OwnedWindow;
+        child.Fake.Members["get_CurrentName"] = _ => "Target";
+        child.Fake.Members["FindFirstBuildCache"] = _ => child.Element;
+        var (children, array) = UiaFake.Create<IUIAutomationElementArray>();
+        array.Members["get_Length"] = _ => 0;
+        child.Fake.Members["FindAllBuildCache"] = _ => children;
+        child.Properties[UIA.ControlTypePropertyId] = UIA.ButtonControlTypeId;
+        child.Properties[UIA.RuntimeIdPropertyId] = new[] { 42, 1, 2 };
+        child.Properties[UIA.BoundingRectanglePropertyId] = new double[] { 445, 277, 80, 30 };
+        _state.ElementTable["42.1.2"] = child.Element;
+
+        var doc = new XmlDocument();
+        doc.LoadXml(Assert.IsType<string>(Execute("getPageSource", """{"elementId":"42.1.2"}""")));
+        var node = doc.DocumentElement!;
+        Assert.Equal("Button", node.Name);
+        Assert.Equal("42.1.2", node.GetAttribute("RuntimeId"));
+        Assert.Equal((x, y, "80", "30"),
+            (node.GetAttribute("x"), node.GetAttribute("y"), node.GetAttribute("width"), node.GetAttribute("height")));
+        Assert.Empty(_fake.Calls);
     }
 
     [Fact]
@@ -173,10 +212,11 @@ public class ElementRoutingTests
         public IReadOnlyList<string> ElementIdPrefixes { get; } = ["fake:"];
         public bool OwnsElementId(string elementId) => elementId.StartsWith("fake:", StringComparison.Ordinal);
         public bool IsAttached => true;
-        public bool OwnsWindow(IntPtr hwnd, string windowTitle) => false;
-        public string? GetWindowRootId(IntPtr hwnd, string windowTitle) => null;
+        public IntPtr OwnedWindow { get; set; }
+        public bool OwnsWindow(IntPtr hwnd, string windowTitle) => OwnedWindow != IntPtr.Zero && hwnd == OwnedWindow;
+        public string? GetWindowRootId(IntPtr hwnd, string windowTitle) => OwnsWindow(hwnd, windowTitle) ? "fake:window" : null;
         public bool AutoRouteStandardFind => false;
-        public bool AutoSwapsPageSource => false;
+        public bool AutoSwapsPageSource => OwnedWindow != IntPtr.Zero;
 
         public string? FindFirst(string rootElementId, ConditionDto condition, string scope) => null;
         public IReadOnlyList<string> FindAll(string rootElementId, ConditionDto condition, string scope) => [];

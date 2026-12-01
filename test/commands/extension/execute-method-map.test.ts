@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import {beforeEach, describe, it, mock} from 'node:test';
 
-import {W3C_ELEMENT_KEY} from 'appium/driver.js';
+import {W3C_ELEMENT_KEY, errors} from 'appium/driver.js';
 
 import {createMockDriver, withExecuteMethodDispatch, MOCK_ELEMENT} from '../../fixtures/driver.js';
 import {mockCommonModules} from '../../helpers/common.js';
@@ -48,6 +48,15 @@ describe('execute (executeMethodMap dispatch)', () => {
     const result = await extension.execute.call(driver, 'windows: getPageSource', []);
     assert.equal(result, '<Window />');
     assertCalledTimes(driver.getPageSource, 1);
+  });
+
+  it('rejects element-scoped page source in IE context before dispatching to the native server', async () => {
+    driver.isIEContext.mock.mockImplementation(() => true);
+    await assert.rejects(
+      extension.execute.call(driver, 'windows: getPageSource', [MOCK_ELEMENT]),
+      errors.NotImplementedError,
+    );
+    assertCalledTimes(driver.sendCommand, 0);
   });
 
   it('accepts the standard { elementId } opts object', async () => {

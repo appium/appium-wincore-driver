@@ -18,6 +18,21 @@ public static class PageSourceCommands
         {
             return "<DummyRoot></DummyRoot>";
         }
+
+        // Only a whole-window request can substitute the owning provider's tree.
+        // An explicit element ID is already routed to UIA or its provider.
+        var rootHwnd = root.CurrentNativeWindowHandle;
+        var rootName = root.get_CurrentName() ?? "";
+        if (rootHwnd != IntPtr.Zero
+            && state.Providers.TryResolveWindow(rootHwnd, rootName, out var windowProvider)
+            && windowProvider.AutoSwapsPageSource)
+        {
+            var providerRootId = windowProvider.GetWindowRootId(rootHwnd, rootName);
+            if (providerRootId != null)
+            {
+                return GetProviderPageSource(windowProvider, providerRootId);
+            }
+        }
         return GetUiaPageSource(state, root, null);
     }
 
@@ -36,23 +51,6 @@ public static class PageSourceCommands
 
     private static string GetUiaPageSource(SessionState state, IUIAutomationElement root, IUIAutomationElement? coordinateRoot)
     {
-        // When a tree provider owns this window and auto-swaps page source (UIA sees
-        // the window as an opaque childless pane), build the page source from the
-        // provider's tree instead of UIA. Opt-in-only providers never auto-swap; their
-        // tree is reached via the plugin's own commands.
-        var rootHwnd = root.CurrentNativeWindowHandle;
-        var rootName = root.get_CurrentName() ?? "";
-        if (rootHwnd != IntPtr.Zero
-            && state.Providers.TryResolveWindow(rootHwnd, rootName, out var windowProvider)
-            && windowProvider.AutoSwapsPageSource)
-        {
-            var providerRootId = windowProvider.GetWindowRootId(rootHwnd, rootName);
-            if (providerRootId != null)
-            {
-                return GetProviderPageSource(windowProvider, providerRootId);
-            }
-        }
-
         // Fast path: one BuildUpdatedCache COM call pulls the whole subtree + every
         // property we read, then the walk is in-process (GetCachedChildren /
         // GetCachedPropertyValue). The live path did ~25 cross-process COM calls per node.
