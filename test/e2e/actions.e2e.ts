@@ -3,7 +3,7 @@ import {after, before, beforeEach, describe, it} from 'node:test';
 
 import type {Browser} from 'webdriverio';
 
-import {Key} from '../../lib/enums.js';
+import {Key} from '../../lib/constants.js';
 import {
   createCalculatorSession,
   createNotepadSession,

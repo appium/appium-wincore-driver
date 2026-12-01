@@ -10,8 +10,8 @@ import type {Element} from '@appium/types';
  */
 import {W3C_ELEMENT_KEY} from 'appium/driver.js';
 
+import type {ClickType} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
-import type {ClickType} from '../enums.js';
 import {
   patternInvoke,
   patternExpand,
