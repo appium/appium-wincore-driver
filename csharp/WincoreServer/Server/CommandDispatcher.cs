@@ -42,7 +42,6 @@ public class CommandDispatcher
             ["getAccessibleChildren"] = AccessibilityCommands.GetAccessibleChildren,
 
             // Page source & screenshots
-            ["getPageSource"] = PageSourceCommands.GetPageSource,
             ["getScreenshot"] = ScreenshotCommands.GetScreenshot,
 
             // Clipboard
@@ -109,6 +108,9 @@ public class CommandDispatcher
         AddElement("getElementValue", ElementCommands.GetValue, (tp, id, _) => tp.GetText(id));
         AddElement("getElementScreenshot", ScreenshotCommands.GetElementScreenshot,
             ScreenshotCommands.GetProviderElementScreenshot);
+        AddElement("getPageSource", PageSourceCommands.GetElementPageSource,
+            (tp, id, _) => PageSourceCommands.GetProviderPageSource(tp, id),
+            withoutElement: PageSourceCommands.GetPageSource);
 
         // Patterns
         AddElement("invokeElement", PatternCommands.Invoke, (tp, id, _) => { tp.Invoke(id); return null; });
@@ -150,9 +152,13 @@ public class CommandDispatcher
     /// <summary>Element-scoped methods → whether a tree provider can serve them.</summary>
     internal IReadOnlyDictionary<string, bool> ElementRoutes => _elementRoutes;
 
-    private void AddElement(string method, UiaElementHandler uia, ProviderElementHandler? provider)
+    private void AddElement(string method, UiaElementHandler uia, ProviderElementHandler? provider,
+        Func<SessionState, JsonElement?, object?>? withoutElement = null)
     {
-        _handlers.Add(method, ElementRoute.Create(method, uia, provider));
+        var route = ElementRoute.Create(method, uia, provider);
+        _handlers.Add(method, withoutElement == null ? route : (state, parameters) =>
+            parameters is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("elementId", out _)
+                ? route(state, parameters) : withoutElement(state, parameters));
         _elementRoutes.Add(method, provider != null);
     }
 

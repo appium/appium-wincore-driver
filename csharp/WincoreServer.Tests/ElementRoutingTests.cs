@@ -59,6 +59,23 @@ public class ElementRoutingTests
     }
 
     [Fact]
+    public void GetPageSource_UsesTheRequestedProviderElement()
+    {
+        var result = Execute("getPageSource", """{"elementId":"fake:child"}""");
+
+        Assert.Equal("""<Panel RuntimeId="fake:child" />""", result);
+        Assert.Equal(["BuildPageSourceXml:fake:child"], _fake.Calls);
+    }
+
+    [Fact]
+    public void GetPageSource_UnknownIdDoesNotFallBackToTheWholeWindow()
+    {
+        Assert.Throws<KeyNotFoundException>(() =>
+            Execute("getPageSource", """{"elementId":"42.1.2"}"""));
+        Assert.Equal("<DummyRoot></DummyRoot>", Execute("getPageSource", "{}"));
+    }
+
+    [Fact]
     public void FindItemInContainer_ProviderElement_ReachesProviderWithName()
     {
         var result = Execute("findItemInContainer", """{"elementId":"fake:1","name":"Item 290"}""");
@@ -183,7 +200,13 @@ public class ElementRoutingTests
         public string? FindItemInContainer(string containerId, string name) =>
             (string?)Record(nameof(FindItemInContainer), containerId, $"fake:item:{name}");
 
-        public void BuildPageSourceXml(string rootElementId, XmlDocument doc, XmlElement? parent) { }
+        public void BuildPageSourceXml(string rootElementId, XmlDocument doc, XmlElement? parent)
+        {
+            Record(nameof(BuildPageSourceXml), rootElementId);
+            var root = doc.CreateElement("Panel");
+            root.SetAttribute("RuntimeId", rootElementId);
+            doc.AppendChild(root);
+        }
 
         public void Dispose() { }
     }

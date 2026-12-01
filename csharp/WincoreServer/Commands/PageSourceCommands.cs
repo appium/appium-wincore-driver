@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Xml;
+using Wincore.ServerSdk;
 using WincoreServer.Server;
 using WincoreServer.State;
 using WincoreServer.Uia3;
@@ -17,7 +18,24 @@ public static class PageSourceCommands
         {
             return "<DummyRoot></DummyRoot>";
         }
+        return GetUiaPageSource(state, root, null);
+    }
 
+    public static object? GetElementPageSource(SessionState state, IUIAutomationElement element, JsonElement parameters)
+    {
+        state.ThrowIfRootWindowClosed();
+        return GetUiaPageSource(state, element, state.GetLiveRoot());
+    }
+
+    internal static string GetProviderPageSource(ITreeProvider provider, string elementId)
+    {
+        var doc = new XmlDocument();
+        provider.BuildPageSourceXml(elementId, doc, null);
+        return doc.OuterXml;
+    }
+
+    private static string GetUiaPageSource(SessionState state, IUIAutomationElement root, IUIAutomationElement? coordinateRoot)
+    {
         // When a tree provider owns this window and auto-swaps page source (UIA sees
         // the window as an opaque childless pane), build the page source from the
         // provider's tree instead of UIA. Opt-in-only providers never auto-swap; their
@@ -31,13 +49,9 @@ public static class PageSourceCommands
             var providerRootId = windowProvider.GetWindowRootId(rootHwnd, rootName);
             if (providerRootId != null)
             {
-                var providerDoc = new XmlDocument();
-                windowProvider.BuildPageSourceXml(providerRootId, providerDoc, null);
-                return providerDoc.OuterXml;
+                return GetProviderPageSource(windowProvider, providerRootId);
             }
         }
-
-        var xmlDoc = new XmlDocument();
 
         // Fast path: one BuildUpdatedCache COM call pulls the whole subtree + every
         // property we read, then the walk is in-process (GetCachedChildren /
@@ -56,15 +70,19 @@ public static class PageSourceCommands
             // full-subtree cache request instead made the WinForms provider slow AND
             // incomplete.
             var cachedRoot = root.FindFirstBuildCache(TreeScope.Element, trueCond, req);
-            return BuildCachedPageSourceXml(cachedRoot, state, req, trueCond, walk);
+            // Keep x/y relative to the session window even when the walk starts at a child.
+            var cachedOrigin = coordinateRoot == null ? null :
+                coordinateRoot.FindFirstBuildCache(TreeScope.Element, trueCond, req)
+                ?? throw new InvalidOperationException("Could not cache the session root.");
+            return BuildCachedPageSourceXml(cachedRoot, state, req, trueCond, walk, cachedOrigin);
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[PageSource] cached walk failed, falling back to live walk: {ex.Message}");
-            xmlDoc = new XmlDocument();
         }
 
-        BuildPageSource(root, xmlDoc, null, state, root);
+        var xmlDoc = new XmlDocument();
+        BuildPageSource(root, xmlDoc, null, state, coordinateRoot ?? root);
         return xmlDoc.OuterXml;
     }
 
@@ -81,13 +99,14 @@ public static class PageSourceCommands
         SessionState state,
         IUIAutomationCacheRequest req,
         IUIAutomationCondition trueCond,
-        StandardValues.WalkRequests? walk = null)
+        StandardValues.WalkRequests? walk = null,
+        IUIAutomationElement? coordinateRoot = null)
     {
         if (cachedRoot == null)
             throw new InvalidOperationException("FindFirstBuildCache(root) returned null.");
 
         var xmlDoc = new XmlDocument();
-        BuildPageSourceCached(cachedRoot, xmlDoc, null, state, cachedRoot, walk ?? StandardValues.WalkRequests.Single(req), trueCond);
+        BuildPageSourceCached(cachedRoot, xmlDoc, null, state, coordinateRoot ?? cachedRoot, walk ?? StandardValues.WalkRequests.Single(req), trueCond);
         return xmlDoc.OuterXml;
     }
 

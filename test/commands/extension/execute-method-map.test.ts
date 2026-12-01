@@ -35,6 +35,21 @@ describe('execute (executeMethodMap dispatch)', () => {
     assertCalledTimes(driver.launchApp, 1);
   });
 
+  it('gets page source for a W3C element without changing the session root', async () => {
+    driver.sendCommand.mock.mockImplementation(async () => '<Panel />');
+    const result = await extension.execute.call(driver, 'windows: getPageSource', [MOCK_ELEMENT]);
+    assert.equal(result, '<Panel />');
+    assertCalledTimes(driver.sendCommand, 1);
+    assertCalledWith(driver.sendCommand, 'getPageSource', {elementId: MOCK_ELEMENT[W3C_ELEMENT_KEY]});
+  });
+
+  it('gets the ordinary page source when the element is omitted', async () => {
+    driver.getPageSource = mock.fn(async () => '<Window />');
+    const result = await extension.execute.call(driver, 'windows: getPageSource', []);
+    assert.equal(result, '<Window />');
+    assertCalledTimes(driver.getPageSource, 1);
+  });
+
   it('accepts the standard { elementId } opts object', async () => {
     const elementId = MOCK_ELEMENT[W3C_ELEMENT_KEY];
     await extension.execute.call(driver, 'windows: invoke', [{elementId}]);
