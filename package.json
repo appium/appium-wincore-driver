@@ -1,6 +1,6 @@
 {
   "name": "appium-wincore-driver",
-  "version": "5.0.1",
+  "version": "6.0.0",
   "description": "Appium driver for Windows",
   "keywords": [
     "appium",

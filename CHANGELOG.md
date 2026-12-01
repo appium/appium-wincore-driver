@@ -1,3 +1,22 @@
+## [6.0.0](https://github.com/appium/appium-wincore-driver/compare/v5.0.1...v6.0.0) (2026-12-01)
+
+### ⚠ BREAKING CHANGES
+
+* **click:** element click now fails with `element not interactable`
+when the element is still off-screen after scrolling, or has neither a
+clickable point nor a non-empty bounding rectangle. Previously it clicked
+the rect centre regardless (possibly (0, 0) or an unrelated control) and
+reported success. Clicking an element in a minimized window now restores
+the window explicitly.
+
+### Features
+
+* **click:** resolve click targets in WincoreServer ([#174](https://github.com/appium/appium-wincore-driver/issues/174)) ([5157f26](https://github.com/appium/appium-wincore-driver/commit/5157f260bb44a1c7a4f56e519c26af01f13c7999)), closes [#164](https://github.com/appium/appium-wincore-driver/issues/164)
+
+### Code Refactoring
+
+* group helpers into a lib/utils barrel ([#173](https://github.com/appium/appium-wincore-driver/issues/173)) ([2543e68](https://github.com/appium/appium-wincore-driver/commit/2543e68ac4b8c36d97cf64961ba847c74e0f0353))
+
 ## [5.0.1](https://github.com/appium/appium-wincore-driver/compare/v5.0.0...v5.0.1) (2026-12-01)
 
 ### Bug Fixes
