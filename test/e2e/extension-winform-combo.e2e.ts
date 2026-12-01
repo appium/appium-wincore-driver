@@ -3,7 +3,7 @@ import {after, afterEach, before, beforeEach, describe, it} from 'node:test';
 
 import type {Browser} from 'webdriverio';
 
-import {Key} from '../../lib/enums.js';
+import {Key} from '../../lib/constants.js';
 import {isNumLockOn, setNumLockState} from '../../lib/winapi/user32.js';
 import {createWinformComboSession, quitSession} from './helpers/session.js';
 

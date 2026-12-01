@@ -9,22 +9,21 @@ import type {
 } from '@appium/types';
 import type {Chromedriver} from 'appium-chromedriver';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import {BaseDriver, errors} from 'appium/driver.js';
+import {BaseDriver, errors, isErrorType} from 'appium/driver.js';
 import {system} from 'appium/support.js';
 
 import {locateElements} from './commands/find-via.js';
 import commands from './commands/index.js';
 import type {ScreenRecorder} from './commands/screen-recorder.js';
+import {MODULE_NAME} from './constants.js';
 import type {WincoreDriverConstraints} from './constraints.js';
 import {UI_AUTOMATION_DRIVER_CONSTRAINTS} from './constraints.js';
 import {cssToNativeLocator} from './css/index.js';
 import {executeMethodMap} from './execute-method-map.js';
 import type {IESession} from './ie/session.js';
-import type {LogFileMirror} from './log-file.js';
-import {attachLogFileMirror} from './log-file.js';
 import type {WincoreServerClient} from './server/client.js';
-import {assertSupportedEasingFunction} from './util.js';
-import {DRIVER_VERSION} from './version.js';
+import type {LogFileMirror} from './utils/index.js';
+import {assertSupportedEasingFunction, attachLogFileMirror, getDriverVersion} from './utils/index.js';
 
 type W3CWincoreDriverCaps = W3CDriverCaps<WincoreDriverConstraints>;
 type DefaultWindowsCreateSessionResult = DefaultCreateSessionResult<WincoreDriverConstraints>;
@@ -238,7 +237,7 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
       // Stamp the driver version in the log so we can tell which build is
       // running — useful when testing across rebuilds. The C# server
       // prints its own version banner shortly after via stderr → log.
-      this.log.info(`appium-wincore-driver v${DRIVER_VERSION} (session ${sessionId})`);
+      this.log.info(`${MODULE_NAME} v${await getDriverVersion()} (session ${sessionId})`);
       if (caps.smoothPointerMove) {
         assertSupportedEasingFunction(caps.smoothPointerMove);
       }
@@ -271,7 +270,13 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
       return [sessionId, caps];
     } catch (e) {
       await this.deleteSession();
-      throw e;
+      if (e instanceof Error) {
+        if (isErrorType(e, errors.SessionNotCreatedError) || isErrorType(e, errors.InvalidArgumentError)) {
+          throw e;
+        }
+        throw new errors.SessionNotCreatedError(e.message, e);
+      }
+      throw new errors.SessionNotCreatedError(String(e));
     }
   }
 

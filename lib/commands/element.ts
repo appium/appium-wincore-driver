@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import type {Element, Rect} from '@appium/types';
 import {errors, W3C_ELEMENT_KEY} from 'appium/driver.js';
+import {sleep} from 'asyncbox';
 
+import {Key} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
-import {Key} from '../enums.js';
 import type {RectResult} from '../server/protocol.js';
-import {sleep} from '../util.js';
 import {mouseDown, mouseMoveAbsolute, mouseUp, getCursorPos} from '../winapi/user32.js';
 
 /**

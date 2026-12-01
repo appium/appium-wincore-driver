@@ -5,7 +5,7 @@ import {fs, net, util} from 'appium/support.js';
 import {waitForCondition} from 'asyncbox';
 
 import type {AppiumWincoreDriver} from '../driver.js';
-import {getBundledFfmpegPath} from '../util.js';
+import {getBundledFfmpegPath} from '../utils/index.js';
 
 const RETRY_PAUSE = 300;
 const RETRY_TIMEOUT = 5000;
@@ -33,22 +33,6 @@ export interface UploadOptions {
   headers?: Record<string, string>;
   fileFieldName?: string;
   formFields?: Array<[string, string]> | Record<string, string>;
-}
-
-async function requireFfmpegPath(driver: AppiumWincoreDriver): Promise<string> {
-  const bundled = await getBundledFfmpegPath(driver);
-  if (bundled) {
-    return bundled;
-  }
-  const ffmpegBinary = 'ffmpeg.exe';
-  try {
-    return await fs.which(ffmpegBinary);
-  } catch {
-    throw new Error(
-      `${ffmpegBinary} has not been found in PATH and the bundled ffmpeg is missing. ` +
-        'Please reinstall the driver or install ffmpeg manually.',
-    );
-  }
 }
 
 /**
@@ -152,7 +136,7 @@ export class ScreenRecorder {
    * @returns Resolves once the recording has started and the output file is confirmed to exist.
    */
   async start(): Promise<void> {
-    const ffmpegPath = await requireFfmpegPath(this._driver);
+    const ffmpegPath = await getBundledFfmpegPath(this._driver);
 
     const args: string[] = [
       '-loglevel',

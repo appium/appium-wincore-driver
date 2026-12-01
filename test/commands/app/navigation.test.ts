@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {beforeEach, describe, it} from 'node:test';
 
-import {Key} from '../../../lib/enums.js';
+import {Key} from '../../../lib/constants.js';
 import {createMockDriver} from '../../fixtures/driver.js';
 import {mockCommonModules} from '../../helpers/common.js';
 import {

@@ -1,4 +1,4 @@
-import type {Enum} from '../enums.js';
+import type {Enum} from '../types.js';
 
 export const CultureInfoProperty = Object.freeze({
   CULTURE: 'culture',

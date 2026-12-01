@@ -14,7 +14,7 @@ import {
   queueResolved,
 } from '../helpers/mock.js';
 
-const utilUrl = new URL('../../lib/util.js', import.meta.url).href;
+const utilUrl = new URL('../../lib/utils/index.js', import.meta.url).href;
 const actualUtil = await import(utilUrl);
 const cdpRequest = mock.fn(async (..._args: any[]): Promise<any> => undefined);
 const resolveChromeDriverVersion = mock.fn(async (version: string): Promise<string | undefined> => version);
@@ -22,10 +22,9 @@ mockModule(utilUrl, {
   ...actualUtil,
   cdpRequest,
   resolveChromeDriverVersion,
-  sleep: mock.fn(async () => undefined),
-  MODULE_NAME: 'appium-wincore-driver',
-  currentFilename: '/mock/root/build/lib/util.js',
 });
+
+mockModule('asyncbox', {...(await import('asyncbox')), sleep: mock.fn(async () => undefined)});
 
 const Chromedriver = mock.fn(function () {
   return {
