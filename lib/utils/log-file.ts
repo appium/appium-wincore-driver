@@ -2,6 +2,8 @@ import type {WriteStream} from 'node:fs';
 import {createWriteStream, mkdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 
+import {MODULE_NAME} from '../constants.js';
+
 type LogLike = {
   [level: string]: unknown;
 };
@@ -14,15 +16,9 @@ export type LogFileMirror = {
   detach: () => void;
 };
 
-const DEFAULT_SUBDIR = 'appium-wincore-driver';
 const MIRRORED_LEVELS = ['silly', 'verbose', 'debug', 'info', 'http', 'warn', 'error'] as const;
 
-/**
- * Mirrors every call to the logger's level methods into a log file, in addition to the original logging.
- * @param value - File path, or a directory (trailing slash) to put a timestamped file in;
- * falls back to `%LOCALAPPDATA%/appium-wincore-driver` if empty or not a string.
- * @returns The resolved path and an idempotent `detach` that restores the logger and closes the file.
- */
+/** Mirrors the logger's level methods into a log file (`value`: file path, or dir with trailing slash). */
 export function attachLogFileMirror(log: LogLike, value: unknown): LogFileMirror {
   const path = resolveLogPath(value);
   mkdirSync(dirname(path), {recursive: true});
@@ -80,7 +76,7 @@ function resolveLogPath(value: unknown): string {
   if (!dir) {
     const base =
       process.env.LOCALAPPDATA ?? join(process.env.USERPROFILE ?? process.env.HOME ?? '.', 'AppData', 'Local');
-    dir = join(base, DEFAULT_SUBDIR);
+    dir = join(base, MODULE_NAME);
   }
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   return join(dir, `session-${timestamp}.log`);

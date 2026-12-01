@@ -35,22 +35,6 @@ export interface UploadOptions {
   formFields?: Array<[string, string]> | Record<string, string>;
 }
 
-async function requireFfmpegPath(driver: AppiumWincoreDriver): Promise<string> {
-  const bundled = await getBundledFfmpegPath(driver);
-  if (bundled) {
-    return bundled;
-  }
-  const ffmpegBinary = 'ffmpeg.exe';
-  try {
-    return await fs.which(ffmpegBinary);
-  } catch {
-    throw new Error(
-      `${ffmpegBinary} has not been found in PATH and the bundled ffmpeg is missing. ` +
-        'Please reinstall the driver or install ffmpeg manually.',
-    );
-  }
-}
-
 /**
  * Returns a finished recording either as base64-encoded content, or by uploading it to a
  * remote URL.
@@ -152,7 +136,7 @@ export class ScreenRecorder {
    * @returns Resolves once the recording has started and the output file is confirmed to exist.
    */
   async start(): Promise<void> {
-    const ffmpegPath = await requireFfmpegPath(this._driver);
+    const ffmpegPath = await getBundledFfmpegPath(this._driver);
 
     const args: string[] = [
       '-loglevel',

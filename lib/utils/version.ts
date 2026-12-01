@@ -4,10 +4,7 @@ import {fs, node, util} from 'appium/support.js';
 
 import {MODULE_NAME} from '../constants.js';
 
-/**
- * Resolves the driver version from the module's package.json (read once, then cached).
- * Falls back to `'unknown'` if the read fails, as version stamping must not block session creation.
- */
+/** Resolves the driver version from package.json once, falling back to `'unknown'` on any failure. */
 export const getDriverVersion = util.memoize(async function getDriverVersion(): Promise<string> {
   try {
     const root = node.getModuleRootSync(MODULE_NAME, import.meta.filename);
