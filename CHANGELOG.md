@@ -1,3 +1,14 @@
+## [5.0.1](https://github.com/appium/appium-wincore-driver/compare/v5.0.0...v5.0.1) (2026-12-01)
+
+### Bug Fixes
+
+* wrap unexpected createSession failures as SessionNotCreatedError ([#171](https://github.com/appium/appium-wincore-driver/issues/171)) ([f2ae43a](https://github.com/appium/appium-wincore-driver/commit/f2ae43a86807dcdf9d9c69603e3d91399c1047b0))
+
+### Code Refactoring
+
+* stream the ffmpeg archive into appium/support extractor ([#162](https://github.com/appium/appium-wincore-driver/issues/162)) ([4c6fe05](https://github.com/appium/appium-wincore-driver/commit/4c6fe05dba8ccc87df2f4dd3718a04ab0ba420bb))
+* use net.getFreePort from appium/support ([#163](https://github.com/appium/appium-wincore-driver/issues/163)) ([853e609](https://github.com/appium/appium-wincore-driver/commit/853e609f778bd6ee2023186d6ed4538fa2d6e92d))
+
 ## [5.0.0](https://github.com/appium/appium-wincore-driver/compare/v4.1.5...v5.0.0) (2026-11-29)
 
 ### ⚠ BREAKING CHANGES
