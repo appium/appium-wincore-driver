@@ -13,6 +13,7 @@ import {orCondition, propertyCondition} from '../server/conditions.js';
 import type {RectResult} from '../server/protocol.js';
 import type {Enum} from '../types.js';
 import {parseUiaSelector} from '../uia-selector/parser.js';
+import {lenientSleep} from '../utils/index.js';
 import type {VirtualKey} from '../winapi/types/index.js';
 import {KeyEventFlags} from '../winapi/types/index.js';
 import {
@@ -825,7 +826,8 @@ export async function executeKeys(
     }
 
     if (action.pause) {
-      await sleep(action.pause);
+      // TODO: use strict sleep once the default is a valid number
+      await lenientSleep(action.pause);
       continue;
     }
 
@@ -972,7 +974,8 @@ export async function executeClick(
   await mouseMoveAbsolute(pos[0], pos[1], 0);
   for (let i = 0; i < times; i++) {
     if (i !== 0) {
-      await sleep(interClickDelayMs);
+      // TODO: use strict sleep once the default is a valid number
+      await lenientSleep(interClickDelayMs);
     }
 
     if (processesModifierKeys.some((key) => key.toLowerCase() === 'ctrl')) {
@@ -990,7 +993,8 @@ export async function executeClick(
 
     mouseDown(mouseButton);
     if (durationMs > 0) {
-      await sleep(durationMs);
+      // TODO: use strict sleep once the default is a valid number
+      await lenientSleep(durationMs);
     }
     mouseUp(mouseButton);
 

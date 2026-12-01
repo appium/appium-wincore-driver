@@ -8,6 +8,7 @@ import bezier from 'bezier-easing';
 import koffi from 'koffi';
 
 import {Key} from '../constants.js';
+import {lenientSleep} from '../utils/index.js';
 import {InputType, KeyEventFlags, MouseEventFlags, ScanCode, VirtualKey, XMouseButton} from './types/index.js';
 import {SystemMetric} from './types/systemmetric.js';
 
@@ -805,7 +806,8 @@ async function sendMouseMoveInput(args: {
     setCursorAbsolute(x, y);
   }
 
-  await sleep(duration);
+  // TODO: use strict sleep once the default is a valid number
+  await lenientSleep(duration);
 }
 
 function sendMouseScrollInput(x: number, y: number) {
