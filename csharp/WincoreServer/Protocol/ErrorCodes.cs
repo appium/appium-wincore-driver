@@ -14,4 +14,5 @@ public static class ErrorCodes
     public const string FileSystemError = "FileSystemError";
     public const string InvalidSelector = "InvalidSelector";
     public const string InvalidElementState = "InvalidElementState";
+    public const string ElementNotInteractable = "ElementNotInteractable";
 }

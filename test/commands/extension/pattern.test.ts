@@ -138,14 +138,14 @@ describe('pattern commands', () => {
       if (method === 'getProperty' && args.property === 'HasKeyboardFocus') {
         return false;
       }
-      if (method === 'getProperty' && args.property === 'ClickablePoint') {
-        return {x: 10, y: 20};
+      if (method === 'resolveClickPoint') {
+        return {x: 10, y: 20, controlType: 'ComboBox', isMenuItem: false, scrolled: false};
       }
       return null;
     });
     await patternExpand.call(driver, MOCK_ELEMENT);
     assertCalledWith(driver.sendCommand, 'setFocus', {elementId: ELEMENT_ID});
-    assertCalledWith(driver.sendCommand, 'getProperty', {elementId: ELEMENT_ID, property: 'ClickablePoint'});
+    assertCalledWith(driver.sendCommand, 'resolveClickPoint', {elementId: ELEMENT_ID});
   });
 
   it('patternExpand trusts expandElement when ExpandCollapseState is empty string (unreadable)', async () => {
@@ -278,14 +278,14 @@ describe('pattern commands', () => {
       if (method === 'getProperty' && args.property === 'HasKeyboardFocus') {
         return false;
       }
-      if (method === 'getProperty' && args.property === 'ClickablePoint') {
-        return {x: 10, y: 20};
+      if (method === 'resolveClickPoint') {
+        return {x: 10, y: 20, controlType: 'ComboBox', isMenuItem: false, scrolled: false};
       }
       return null;
     });
     await patternCollapse.call(driver, MOCK_ELEMENT);
     assertCalledWith(driver.sendCommand, 'setFocus', {elementId: ELEMENT_ID});
-    assertCalledWith(driver.sendCommand, 'getProperty', {elementId: ELEMENT_ID, property: 'ClickablePoint'});
+    assertCalledWith(driver.sendCommand, 'resolveClickPoint', {elementId: ELEMENT_ID});
   });
 
   it('patternCollapse throws InvalidElementStateError when native and ALT+Down both leave state Expanded', async () => {

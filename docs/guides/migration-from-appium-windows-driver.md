@@ -248,6 +248,11 @@ Full reference: [Execute methods](../reference/execute-methods.md).
   supported (the Sticky Notes pen sample from the old test suite will not
   port as is). See [W3C Actions](./actions.md).
 - **Element click vs. invoke.** `element.Click()` simulates a mouse click.
+  Before clicking it restores the element's window if it is minimized and
+  scrolls an off-screen element into view (UIA `ScrollItemPattern`). If the
+  element is still off-screen afterwards, or has neither a clickable point
+  nor a non-empty bounding rectangle, the click fails with
+  `element not interactable` instead of clicking an unrelated spot.
   For controls that ignore pointer events, `windows: invoke` calls the UIA
   `InvokePattern` directly (the [Calculator sample](https://github.com/appium/appium-wincore-driver/tree/main/examples/C%23/CalculatorTest)
   does this).

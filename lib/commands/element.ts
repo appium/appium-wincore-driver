@@ -4,7 +4,6 @@ import {errors, W3C_ELEMENT_KEY} from 'appium/driver.js';
 
 import type {AppiumWincoreDriver} from '../driver.js';
 import {Key} from '../enums.js';
-import {propertyCondition, andCondition, orCondition} from '../server/conditions.js';
 import type {RectResult} from '../server/protocol.js';
 import {sleep} from '../util.js';
 import {mouseDown, mouseMoveAbsolute, mouseUp, getCursorPos} from '../winapi/user32.js';
@@ -296,11 +295,24 @@ export async function elementEnabled(this: AppiumWincoreDriver, elementId: strin
   return typeof result === 'boolean' ? result : String(result).toLowerCase() === 'true';
 }
 
+/** Result of the server's `resolveClickPoint`: where to click, and how. */
+interface ClickTarget {
+  x: number;
+  y: number;
+  controlType: string;
+  isMenuItem: boolean;
+  scrolled: boolean;
+}
+
 /**
  * Clicks an element by moving the native cursor to its clickable point and issuing a real
- * mouse down/up. Focuses a focusable Pane/Window ancestor first unless the target is a menu
- * item (focusing an ancestor would close the open popup), and re-checks the clickable point
- * for WPF popups that are still animating into place.
+ * mouse down/up. WincoreServer prepares the click in one `resolveClickPoint` call: it
+ * restores a minimized window and focuses the element's Pane/Window (skipped for menu
+ * items — focusing an ancestor would close the open popup), scrolls an off-screen element
+ * into view, and resolves the clickable point (falling back to the bounding-rectangle
+ * centre). It fails with `ElementNotInteractableError` when the element stays off-screen
+ * or has no usable point. Only the input itself, and the re-check of the clickable point
+ * for WPF popups still animating into place, happen here.
  * @param elementId - The id of the element to click.
  * @returns Resolves once the click has been dispatched and the post-click settle delay elapses.
  */
@@ -311,74 +323,18 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
   }
   const easingFunction = this.caps.smoothPointerMove;
 
-  // Detect menu items up-front — focusing an ancestor Pane/Window closes
-  // the open popup, so subsequent ClickablePoint reads return stale coords
-  // and the mouse click lands on empty space. WPF menus in particular lose
-  // their dropdown on focus-change. Menu items don't need pre-focus anyway;
-  // the mouseDown/mouseUp activates them directly.
-  let controlType = '';
-  try {
-    controlType = (await this.sendCommand('getProperty', {elementId, property: 'ControlType'})) as string;
-  } catch {
-    // not fatal — fall through, we just won't know the type
-  }
-  const isMenuItem = controlType === 'MenuItem' || controlType === 'Menu' || controlType === 'MenuBar';
-
-  if (!isMenuItem) {
-    const focusCondition = andCondition(
-      propertyCondition('IsKeyboardFocusable', true),
-      orCondition(propertyCondition('ControlType', 'Pane'), propertyCondition('ControlType', 'Window')),
-    );
-
-    try {
-      const focusableElementId = (await this.sendCommand('findElement', {
-        scope: 'ancestors-or-self',
-        condition: focusCondition,
-        contextElementId: elementId,
-      })) as string | null;
-      if (focusableElementId) {
-        await this.sendCommand('setFocus', {elementId: focusableElementId.trim()});
-      }
-    } catch {
-      // ignore if it fails, focus may fail if there is a forced popup window
-    }
-  }
-
-  const coordinates = {
-    x: undefined as number | undefined,
-    y: undefined as number | undefined,
-  };
-
-  try {
-    const clickablePoint = (await this.sendCommand('getProperty', {elementId, property: 'ClickablePoint'})) as {
-      x: number;
-      y: number;
-    };
-    if (
-      clickablePoint &&
-      typeof clickablePoint === 'object' &&
-      typeof clickablePoint.x === 'number' &&
-      typeof clickablePoint.y === 'number'
-    ) {
-      coordinates.x = clickablePoint.x;
-      coordinates.y = clickablePoint.y;
-    } else {
-      throw new Error('Invalid clickable point');
-    }
-  } catch {
-    const rect = (await this.sendCommand('getRect', {elementId})) as RectResult;
-    coordinates.x = rect.x + rect.width / 2;
-    coordinates.y = rect.y + rect.height / 2;
-  }
+  const target = (await this.sendCommand('resolveClickPoint', {elementId})) as ClickTarget;
+  const {controlType, isMenuItem} = target;
+  const coordinates = {x: target.x, y: target.y};
 
   // Teleport for menu items (an interpolated path crosses sibling items and
   // WPF hover-opens their submenus mid-flight); non-menu callers can opt
   // into an interpolated path via delayBeforeClick + smoothPointerMove.
   const moveDuration = isMenuItem ? 0 : (this.caps.delayBeforeClick ?? 0);
   this.log.debug(
-    `click(${elementId}) controlType=${controlType || '?'} coords=(${coordinates.x},${coordinates.y}) menu=${isMenuItem}`,
+    `click(${elementId}) controlType=${controlType || '?'} coords=(${coordinates.x},${coordinates.y}) menu=${isMenuItem} scrolled=${target.scrolled}`,
   );
-  await mouseMoveAbsolute(coordinates.x!, coordinates.y!, moveDuration, easingFunction);
+  await mouseMoveAbsolute(coordinates.x, coordinates.y, moveDuration, easingFunction);
 
   if (isMenuItem) {
     // WPF ContextMenu items need the WM_MOUSEMOVE to be fully processed
@@ -398,7 +354,7 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
         x: number;
         y: number;
       };
-      const drift = Math.abs(refreshed.x - coordinates.x!) + Math.abs(refreshed.y - coordinates.y!);
+      const drift = Math.abs(refreshed.x - coordinates.x) + Math.abs(refreshed.y - coordinates.y);
       if (drift > 2) {
         this.log.debug(
           `click(${elementId}) popup settled: (${coordinates.x},${coordinates.y}) → (${refreshed.x},${refreshed.y}) — re-teleporting`,
@@ -415,7 +371,7 @@ export async function click(this: AppiumWincoreDriver, elementId: string): Promi
 
     const afterMovePos = getCursorPos();
     if (afterMovePos) {
-      const cursorDrift = Math.abs(afterMovePos.x - coordinates.x!) + Math.abs(afterMovePos.y - coordinates.y!);
+      const cursorDrift = Math.abs(afterMovePos.x - coordinates.x) + Math.abs(afterMovePos.y - coordinates.y);
       if (cursorDrift > 2) {
         this.log.warn(
           `click(${elementId}) cursor drift: wanted (${coordinates.x},${coordinates.y}), got (${afterMovePos.x},${afterMovePos.y})`,

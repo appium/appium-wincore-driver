@@ -433,7 +433,7 @@ public static class PatternCommands
         };
     }
 
-    private static T Require<T>(IUIAutomationElement element, int patternId, string patternName) where T : class
+    internal static T Require<T>(IUIAutomationElement element, int patternId, string patternName) where T : class
     {
         if (element.GetCurrentPattern(patternId) is T pattern)
         {

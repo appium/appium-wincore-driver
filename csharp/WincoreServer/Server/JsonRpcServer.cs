@@ -180,6 +180,7 @@ public class JsonRpcServer
         NoSuchWindowException => ErrorCodes.NoSuchWindow,
         InvalidSelectorException => ErrorCodes.InvalidSelector,
         InvalidElementStateException => ErrorCodes.InvalidElementState,
+        ElementNotInteractableException => ErrorCodes.ElementNotInteractable,
         KeyNotFoundException => ErrorCodes.ElementNotFound,
         ArgumentException => ErrorCodes.InvalidArgument,
         NotSupportedException => ErrorCodes.PatternNotSupported,
