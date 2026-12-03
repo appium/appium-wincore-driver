@@ -1,3 +1,9 @@
+## [6.1.0](https://github.com/appium/appium-wincore-driver/compare/v6.0.0...v6.1.0) (2026-12-03)
+
+### Features
+
+* return Windows page source scoped to an element ([#175](https://github.com/appium/appium-wincore-driver/issues/175)) ([c152cde](https://github.com/appium/appium-wincore-driver/commit/c152cde2e36928ffced04ce77e39b7b313d14687))
+
 ## [6.0.0](https://github.com/appium/appium-wincore-driver/compare/v5.0.1...v6.0.0) (2026-12-01)
 
 ### ⚠ BREAKING CHANGES
