@@ -7,6 +7,7 @@ export interface ServerRequest {
 export interface ServerResponse {
   id: number;
   result?: unknown;
+  warning?: string;
   error?: {
     code: string;
     message: string;

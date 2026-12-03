@@ -28,6 +28,10 @@ public class Response
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ErrorInfo? Error { get; set; }
 
+    [JsonPropertyName("warning")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Warning { get; set; }
+
     [JsonPropertyName("duration_ms")]
     public long DurationMs { get; set; }
 }

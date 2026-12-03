@@ -59,11 +59,13 @@ public class SessionState : ISessionContext
     // HWND, different UIA children) are seen fresh. UIA3's ElementFromHandle
     // is a sub-ms COM call, so this is cheap.
     public IntPtr RootNativeWindowHandle { get; private set; } = IntPtr.Zero;
+    internal string? RootIntegrityWarning { get; private set; }
 
     public void SetRoot(IUIAutomationElement? element)
     {
         RootElement = element;
         RootNativeWindowHandle = element?.CurrentNativeWindowHandle ?? IntPtr.Zero;
+        RootIntegrityWarning = ProcessIntegrity.WarningForWindow(RootNativeWindowHandle);
     }
 
     [DllImport("user32.dll")]

@@ -6,6 +6,15 @@ The driver implements the W3C WebDriver Actions API. Supported input
 source types: `pointer` (mouse only; touch/pen not supported), `key`,
 `wheel`, and `none`.
 
+## Input to an elevated application
+
+Windows can discard mouse and keyboard input from a process running at a lower
+integrity level than the target. The window may still be visible in page source.
+WinCore warns when it attaches to a higher-integrity window and includes the
+same diagnosis when UI Automation returns access denied. If the target was
+started as administrator, relaunch it normally when possible, or run Appium at
+the same integrity level when the application requires elevation.
+
 ## Tick ordering
 
 Actions are processed tick by tick. All actions at the same tick index

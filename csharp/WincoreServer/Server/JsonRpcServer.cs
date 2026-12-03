@@ -127,6 +127,7 @@ public class JsonRpcServer
                 return;
             }
 
+            var previousWarning = _state.RootIntegrityWarning;
             var result = _dispatcher.Execute(request.Method, _state, request.Params);
             sw.Stop();
 
@@ -134,6 +135,7 @@ public class JsonRpcServer
             {
                 Id = request.Id,
                 Result = result,
+                Warning = _state.RootIntegrityWarning != previousWarning ? _state.RootIntegrityWarning : null,
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -154,11 +156,12 @@ public class JsonRpcServer
         {
             sw.Stop();
             var errorCode = ToErrorCode(ex, IsRootWindowGone);
+            var elementCommand = request != null && _dispatcher.ElementRoutes.ContainsKey(request.Method);
 
             var errorResponse = new Response
             {
                 Id = request?.Id ?? 0,
-                Error = new ErrorInfo { Code = errorCode, Message = ex.Message },
+                Error = new ErrorInfo { Code = errorCode, Message = ErrorMessage(ex, _state.RootIntegrityWarning, elementCommand) },
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -168,6 +171,11 @@ public class JsonRpcServer
             WriteResponse(errorResponse);
         }
     }
+
+    internal static string ErrorMessage(Exception ex, string? integrityWarning, bool elementCommand) =>
+        elementCommand && ex.HResult == unchecked((int)0x80070005) && integrityWarning != null
+            ? $"{ex.Message} {integrityWarning}"
+            : ex.Message;
 
     /// <summary>
     /// Maps a command handler's exception to a protocol error code. UIA reports an element
