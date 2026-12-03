@@ -16,6 +16,20 @@ const btn = await driver.$('~myButton');
 await driver.executeScript('windows: invoke', [btn]);
 ```
 
+## windows: getPageSource
+
+Return the XML for a native element and its descendants. Pass an element reference
+or an object with its `elementId`. The session stays on its current window. UI
+Automation coordinates in the subtree are relative to that window, as in
+`getPageSource()`. For a tree-provider element, its provider renders the subtree.
+
+```js
+const pane = await driver.$('~SettingsPane');
+const xml = await driver.executeScript('windows: getPageSource', [pane]);
+```
+
+Calling the command with an empty argument list returns the usual full page source.
+
 ## windows: click
 
 Simulates a mouse click at a screen coordinate or on a UI element.

@@ -8,7 +8,7 @@ import type {Element} from '@appium/types';
  * implementations (in `extension.ts` / `native.ts`) already expect.
  * Behavior is not duplicated here - each wrapper just bridges args and delegates.
  */
-import {W3C_ELEMENT_KEY} from 'appium/driver.js';
+import {errors, W3C_ELEMENT_KEY} from 'appium/driver.js';
 
 import type {ClickType} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
@@ -51,6 +51,17 @@ import {executeGetNativeChildren} from './native.js';
 
 function toElement(elementId: string): Element {
   return {[W3C_ELEMENT_KEY]: elementId} as Element;
+}
+
+/** Returns the requested native element's XML subtree, or the current page source when omitted. */
+export async function emGetPageSource(this: AppiumWincoreDriver, elementId?: string): Promise<string> {
+  if (elementId === undefined) {
+    return await this.getPageSource();
+  }
+  if (this.isIEContext()) {
+    throw new errors.NotImplementedError('Element-scoped page source requires the native Windows context');
+  }
+  return (await this.sendCommand('getPageSource', {elementId})) as string;
 }
 
 // --- Element-only wrappers ---

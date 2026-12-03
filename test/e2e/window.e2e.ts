@@ -241,6 +241,23 @@ describe('Window and app management commands', () => {
       const source = await calc.getPageSource();
       assert.ok(source.includes('CalculatorResults'));
     });
+
+    it('scopes XML to an element and keeps its window-relative coordinates', async () => {
+      const one = await calc.$('~num1Button');
+      const full = await calc.getPageSource();
+      const source = (await calc.executeScript('windows: getPageSource', [one])) as string;
+
+      const original = full.match(/<Button\b[^>]*\bAutomationId="num1Button"[^>]*>/)?.[0];
+      const scoped = source.match(/^<Button\b[^>]*\bAutomationId="num1Button"[^>]*>/)?.[0];
+      assert.ok(original && scoped);
+      assert.match(full, /AutomationId="num2Button"/);
+      assert.doesNotMatch(source, /AutomationId="num2Button"/);
+      for (const attribute of ['RuntimeId', 'x', 'y']) {
+        const pattern = new RegExp(` ${attribute}="[^"]+"`);
+        assert.match(scoped, pattern);
+        assert.equal(scoped.match(pattern)?.[0], original.match(pattern)?.[0]);
+      }
+    });
   });
 
   describe('getScreenshot', () => {
