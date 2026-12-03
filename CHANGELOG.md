@@ -1,3 +1,9 @@
+## [6.1.1](https://github.com/appium/appium-wincore-driver/compare/v6.1.0...v6.1.1) (2026-12-03)
+
+### Bug Fixes
+
+* correct PositionInSet and SizeOfSet UIA property IDs ([#170](https://github.com/appium/appium-wincore-driver/issues/170)) ([657fe69](https://github.com/appium/appium-wincore-driver/commit/657fe6962f7ce94606cbe6970d9940868ed787c0))
+
 ## [6.1.0](https://github.com/appium/appium-wincore-driver/compare/v6.0.0...v6.1.0) (2026-12-03)
 
 ### Features
