@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WincoreServer.Diagnostics;
 using WincoreServer.Logging;
 using WincoreServer.Protocol;
 using WincoreServer.State;
@@ -127,7 +129,6 @@ public class JsonRpcServer
                 return;
             }
 
-            var previousWarning = _state.RootIntegrityWarning;
             var result = _dispatcher.Execute(request.Method, _state, request.Params);
             sw.Stop();
 
@@ -135,7 +136,7 @@ public class JsonRpcServer
             {
                 Id = request.Id,
                 Result = result,
-                Warning = _state.RootIntegrityWarning != previousWarning ? _state.RootIntegrityWarning : null,
+                Warning = _state.TakeIntegrityWarning(),
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -156,12 +157,12 @@ public class JsonRpcServer
         {
             sw.Stop();
             var errorCode = ToErrorCode(ex, IsRootWindowGone);
-            var elementCommand = request != null && _dispatcher.ElementRoutes.ContainsKey(request.Method);
 
             var errorResponse = new Response
             {
                 Id = request?.Id ?? 0,
-                Error = new ErrorInfo { Code = errorCode, Message = ErrorMessage(ex, _state.RootIntegrityWarning, elementCommand) },
+                Error = new ErrorInfo { Code = errorCode, Message = ErrorMessage(ex, request, _state, _dispatcher) },
+                Warning = _state.TakeIntegrityWarning(),
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -172,10 +173,45 @@ public class JsonRpcServer
         }
     }
 
-    internal static string ErrorMessage(Exception ex, string? integrityWarning, bool elementCommand) =>
-        elementCommand && ex.HResult == unchecked((int)0x80070005) && integrityWarning != null
-            ? $"{ex.Message} {integrityWarning}"
-            : ex.Message;
+    internal static bool IsAccessDenied(Exception ex) =>
+        ex.HResult == unchecked((int)0x80070005) || ex is Win32Exception { NativeErrorCode: 5 } ||
+        (ex is AggregateException aggregate
+            ? aggregate.InnerExceptions.Any(IsAccessDenied)
+            : ex.InnerException != null && IsAccessDenied(ex.InnerException));
+
+    internal static string ErrorMessage(Exception ex, Request? request, SessionState state, CommandDispatcher dispatcher)
+    {
+        if (request == null || !IsAccessDenied(ex)) return ex.Message;
+        try
+        {
+            var find = request.Method.Equals("findElement", StringComparison.OrdinalIgnoreCase) ||
+                request.Method.Equals("findElements", StringComparison.OrdinalIgnoreCase);
+            if (!find && !dispatcher.ElementRoutes.ContainsKey(request.Method)) return ex.Message;
+
+            var key = find ? "contextElementId" : "elementId";
+            string? warning = null;
+            if (request.Params is { ValueKind: JsonValueKind.Object } p &&
+                p.TryGetProperty(key, out var id) && id.ValueKind == JsonValueKind.String)
+            {
+                // An element can belong to a different process from the session root.
+                // A provider's opaque ID has no native UIA process to diagnose.
+                if (id.GetString() is { } elementId && !state.Providers.TryResolve(elementId, out _) &&
+                    state.ElementTable.TryGetValue(elementId, out var element))
+                    warning = ProcessIntegrity.WarningForProcess(element.CurrentProcessId);
+            }
+            else if (find)
+            {
+                warning = state.RootIntegrityWarning;
+            }
+            if (warning == null) return ex.Message;
+            return find ? $"{ex.Message} Search context: {warning}" : $"{ex.Message} {warning}";
+        }
+        catch (Exception)
+        {
+            // A stale element or inaccessible provider must not replace the original error.
+            return ex.Message;
+        }
+    }
 
     /// <summary>
     /// Maps a command handler's exception to a protocol error code. UIA reports an element

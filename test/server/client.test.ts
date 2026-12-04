@@ -31,6 +31,14 @@ describe('WincoreServerClient error mapping', () => {
     assert.deepEqual(log.warn.mock.calls.at(-1)?.arguments, [warning]);
   });
 
+  it('logs the attach warning when the same response carries a WebDriver error', async () => {
+    const warning = 'Target process 1234 may be elevated.';
+    const error = await respondWith({code: 'NoSuchWindow', message: 'window closed'}, warning).catch((e) => e);
+    assert.ok(error instanceof errors.NoSuchWindowError);
+    assert.ok(error.message.includes('window closed'));
+    assert.deepEqual(log.warn.mock.calls.at(-1)?.arguments, [warning]);
+  });
+
   it('maps InvalidElementState to InvalidElementStateError', async () => {
     const err = await respondWith({code: 'InvalidElementState', message: 'expand had no effect'}).catch((e) => e);
     assert.ok(err instanceof errors.InvalidElementStateError);

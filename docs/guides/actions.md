@@ -10,10 +10,16 @@ source types: `pointer` (mouse only; touch/pen not supported), `key`,
 
 Windows can discard mouse and keyboard input from a process running at a lower
 integrity level than the target. The window may still be visible in page source.
-WinCore warns when it attaches to a higher-integrity window and includes the
-same diagnosis when UI Automation returns access denied. If the target was
-started as administrator, relaunch it normally when possible, or run Appium at
-the same integrity level when the application requires elevation.
+WinCore warns when the attached window belongs to a higher-integrity process.
+If Windows denies the integrity query, a server running below High reports that
+the target **may** be elevated. A server with UIAccess skips these warnings.
+
+On an access-denied error, a command on a native UI Automation element checks
+the process that owns that element. A search started at an element or session
+root reports the integrity of that search context when available. A global
+focused-element lookup can fail before a target is known and reports the
+original error. If the target was started as administrator, relaunch it
+normally when possible, or run Appium at the same integrity level when required.
 
 ## Tick ordering
 
