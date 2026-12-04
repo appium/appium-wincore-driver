@@ -17,8 +17,8 @@ public class ProcessIntegrityTests
         Assert.NotNull(ProcessIntegrity.ReadTarget(Environment.ProcessId).Level);
         Assert.Null(ProcessIntegrity.WarningForProcess(Environment.ProcessId));
         Assert.Null(ProcessIntegrity.WarningForProcess(0));
-        Assert.Null(ProcessIntegrity.WarningForWindow(IntPtr.Zero));
-        Assert.Null(ProcessIntegrity.WarningForWindow(new IntPtr(-1)));
+        Assert.Null(ProcessIntegrity.WarningForRoot(null, IntPtr.Zero));
+        Assert.Null(ProcessIntegrity.WarningForRoot(null, new IntPtr(-1)));
     }
 
     [Theory]
@@ -80,6 +80,30 @@ public class ProcessIntegrityTests
     }
 
     [Fact]
+    public void HandlelessRootChecksItsOwnProcessAndToleratesAStaleElement()
+    {
+        var child = new FakeElement();
+        child.Fake.Members["get_CurrentNativeWindowHandle"] = _ => IntPtr.Zero;
+        var processIdRead = false;
+        child.Fake.Members["get_CurrentProcessId"] = _ =>
+        {
+            processIdRead = true;
+            return Environment.ProcessId;
+        };
+        var state = new SessionState();
+        state.SetRootIntegrityWarning("previous root is elevated");
+
+        state.SetRoot(child.Element);
+        Assert.True(processIdRead);
+        Assert.Null(state.RootIntegrityWarning);
+
+        child.Fake.Members["get_CurrentProcessId"] = _ => throw new COMException("stale element");
+        state.SetRoot(child.Element);
+        Assert.Same(child.Element, state.RootElement);
+        Assert.Null(state.RootIntegrityWarning);
+    }
+
+    [Fact]
     public void UsesTheActualElementOrSearchContextWhenExplainingAnError()
     {
         var state = new SessionState();
@@ -94,6 +118,7 @@ public class ProcessIntegrityTests
 
         Assert.Contains("Search context: root is elevated", Message("findElement"));
         Assert.Contains("Search context: root is elevated", Message("findElements"));
+        Assert.Contains("Search context: root is elevated", Message("evaluateXPath"));
         Assert.Equal(denied.Message, Message("findElementFocused"));
         Assert.Equal(denied.Message, Message("getClipboardText"));
         Assert.Equal("unrelated", Message("findElement", error: new InvalidOperationException("unrelated")));
@@ -103,6 +128,7 @@ public class ProcessIntegrityTests
         state.ElementTable["other-process"] = element.Element;
         Assert.Equal(denied.Message, Message("expandElement", new { elementId = "other-process" }));
         Assert.Equal(denied.Message, Message("findElements", new { contextElementId = "other-process" }));
+        Assert.Equal(denied.Message, Message("evaluateXPath", new { contextElementId = "other-process" }));
         Assert.Equal(denied.Message, Message("expandElement", new { elementId = "unknown" }));
         element.Fake.Members["get_CurrentProcessId"] = _ => throw new COMException("stale element");
         Assert.Equal(denied.Message, Message("expandElement", new { elementId = "other-process" }));

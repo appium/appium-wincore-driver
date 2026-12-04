@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
+using WincoreServer.Uia3;
 
 namespace WincoreServer.Diagnostics;
 
@@ -21,12 +22,13 @@ internal static class ProcessIntegrity
         return (ReadLevel(token), uiAccess);
     });
 
-    internal static string? WarningForWindow(IntPtr handle)
+    internal static string? WarningForRoot(IUIAutomationElement? element, IntPtr handle)
     {
         try
         {
-            if (handle == IntPtr.Zero || handle == GetDesktopWindow() ||
-                GetWindowThreadProcessId(handle, out var pid) == 0)
+            if (handle == IntPtr.Zero)
+                return element is null ? null : WarningForProcess(element.CurrentProcessId);
+            if (handle == GetDesktopWindow() || GetWindowThreadProcessId(handle, out var pid) == 0)
                 return null;
             return WarningForProcess(pid);
         }

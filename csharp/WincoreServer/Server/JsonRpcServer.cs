@@ -184,11 +184,12 @@ public class JsonRpcServer
         if (request == null || !IsAccessDenied(ex)) return ex.Message;
         try
         {
-            var find = request.Method.Equals("findElement", StringComparison.OrdinalIgnoreCase) ||
-                request.Method.Equals("findElements", StringComparison.OrdinalIgnoreCase);
-            if (!find && !dispatcher.ElementRoutes.ContainsKey(request.Method)) return ex.Message;
+            var isSearch = request.Method.Equals("findElement", StringComparison.OrdinalIgnoreCase) ||
+                request.Method.Equals("findElements", StringComparison.OrdinalIgnoreCase) ||
+                request.Method.Equals("evaluateXPath", StringComparison.OrdinalIgnoreCase);
+            if (!isSearch && !dispatcher.ElementRoutes.ContainsKey(request.Method)) return ex.Message;
 
-            var key = find ? "contextElementId" : "elementId";
+            var key = isSearch ? "contextElementId" : "elementId";
             string? warning = null;
             if (request.Params is { ValueKind: JsonValueKind.Object } p &&
                 p.TryGetProperty(key, out var id) && id.ValueKind == JsonValueKind.String)
@@ -199,12 +200,12 @@ public class JsonRpcServer
                     state.ElementTable.TryGetValue(elementId, out var element))
                     warning = ProcessIntegrity.WarningForProcess(element.CurrentProcessId);
             }
-            else if (find)
+            else if (isSearch)
             {
                 warning = state.RootIntegrityWarning;
             }
             if (warning == null) return ex.Message;
-            return find ? $"{ex.Message} Search context: {warning}" : $"{ex.Message} {warning}";
+            return isSearch ? $"{ex.Message} Search context: {warning}" : $"{ex.Message} {warning}";
         }
         catch (Exception)
         {

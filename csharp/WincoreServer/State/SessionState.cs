@@ -66,7 +66,7 @@ public class SessionState : ISessionContext
     {
         RootElement = element;
         RootNativeWindowHandle = element?.CurrentNativeWindowHandle ?? IntPtr.Zero;
-        SetRootIntegrityWarning(ProcessIntegrity.WarningForWindow(RootNativeWindowHandle));
+        SetRootIntegrityWarning(ProcessIntegrity.WarningForRoot(element, RootNativeWindowHandle));
     }
 
     internal void SetRootIntegrityWarning(string? warning)
