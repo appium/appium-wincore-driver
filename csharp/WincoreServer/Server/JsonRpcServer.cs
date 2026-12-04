@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WincoreServer.Diagnostics;
 using WincoreServer.Logging;
 using WincoreServer.Protocol;
 using WincoreServer.State;
@@ -134,6 +136,7 @@ public class JsonRpcServer
             {
                 Id = request.Id,
                 Result = result,
+                Warning = _state.TakeIntegrityWarning(),
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -158,7 +161,8 @@ public class JsonRpcServer
             var errorResponse = new Response
             {
                 Id = request?.Id ?? 0,
-                Error = new ErrorInfo { Code = errorCode, Message = ex.Message },
+                Error = new ErrorInfo { Code = errorCode, Message = ErrorMessage(ex, request, _state, _dispatcher) },
+                Warning = _state.TakeIntegrityWarning(),
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -166,6 +170,47 @@ public class JsonRpcServer
             var fullChain = GetExceptionChain(ex);
             LogToStderr($"[{request?.Id}] ERROR {request?.Method}: {fullChain}");
             WriteResponse(errorResponse);
+        }
+    }
+
+    internal static bool IsAccessDenied(Exception ex) =>
+        ex.HResult == unchecked((int)0x80070005) || ex is Win32Exception { NativeErrorCode: 5 } ||
+        (ex is AggregateException aggregate
+            ? aggregate.InnerExceptions.Any(IsAccessDenied)
+            : ex.InnerException != null && IsAccessDenied(ex.InnerException));
+
+    internal static string ErrorMessage(Exception ex, Request? request, SessionState state, CommandDispatcher dispatcher)
+    {
+        if (request == null || !IsAccessDenied(ex)) return ex.Message;
+        try
+        {
+            var isSearch = request.Method.Equals("findElement", StringComparison.OrdinalIgnoreCase) ||
+                request.Method.Equals("findElements", StringComparison.OrdinalIgnoreCase) ||
+                request.Method.Equals("evaluateXPath", StringComparison.OrdinalIgnoreCase);
+            if (!isSearch && !dispatcher.ElementRoutes.ContainsKey(request.Method)) return ex.Message;
+
+            var key = isSearch ? "contextElementId" : "elementId";
+            string? warning = null;
+            if (request.Params is { ValueKind: JsonValueKind.Object } p &&
+                p.TryGetProperty(key, out var id) && id.ValueKind == JsonValueKind.String)
+            {
+                // An element can belong to a different process from the session root.
+                // A provider's opaque ID has no native UIA process to diagnose.
+                if (id.GetString() is { } elementId && !state.Providers.TryResolve(elementId, out _) &&
+                    state.ElementTable.TryGetValue(elementId, out var element))
+                    warning = ProcessIntegrity.WarningForProcess(element.CurrentProcessId);
+            }
+            else if (isSearch)
+            {
+                warning = state.RootIntegrityWarning;
+            }
+            if (warning == null) return ex.Message;
+            return isSearch ? $"{ex.Message} Search context: {warning}" : $"{ex.Message} {warning}";
+        }
+        catch (Exception)
+        {
+            // A stale element or inaccessible provider must not replace the original error.
+            return ex.Message;
         }
     }
 
