@@ -184,34 +184,36 @@ public class JsonRpcServer
         if (request == null || !IsAccessDenied(ex)) return ex.Message;
         try
         {
-            var isSearch = request.Method.Equals("findElement", StringComparison.OrdinalIgnoreCase) ||
-                request.Method.Equals("findElements", StringComparison.OrdinalIgnoreCase) ||
-                request.Method.Equals("evaluateXPath", StringComparison.OrdinalIgnoreCase);
-            if (!isSearch && !dispatcher.ElementRoutes.ContainsKey(request.Method)) return ex.Message;
-
-            var key = isSearch ? "contextElementId" : "elementId";
-            string? warning = null;
-            if (request.Params is { ValueKind: JsonValueKind.Object } p &&
-                p.TryGetProperty(key, out var id) && id.ValueKind == JsonValueKind.String)
-            {
-                // An element can belong to a different process from the session root.
-                // A provider's opaque ID has no native UIA process to diagnose.
-                if (id.GetString() is { } elementId && !state.Providers.TryResolve(elementId, out _) &&
-                    state.ElementTable.TryGetValue(elementId, out var element))
-                    warning = ProcessIntegrity.WarningForProcess(element.CurrentProcessId);
-            }
-            else if (isSearch)
-            {
-                warning = state.RootIntegrityWarning;
-            }
-            if (warning == null) return ex.Message;
-            return isSearch ? $"{ex.Message} Search context: {warning}" : $"{ex.Message} {warning}";
+            var hint = ResolveIntegrityHint(request, state, dispatcher);
+            return hint == null ? ex.Message : $"{ex.Message} {hint}";
         }
         catch (Exception)
         {
             // A stale element or inaccessible provider must not replace the original error.
             return ex.Message;
         }
+    }
+
+    private static string? ResolveIntegrityHint(Request request, SessionState state, CommandDispatcher dispatcher)
+    {
+        var isSearch = dispatcher.SearchContextKeys.TryGetValue(request.Method, out var contextKey);
+        if (!isSearch && !dispatcher.ElementRoutes.ContainsKey(request.Method)) return null;
+
+        string? warning;
+        if (request.Params is { ValueKind: JsonValueKind.Object } p &&
+            p.TryGetProperty(contextKey ?? ElementRoute.ElementIdKey, out var id) && id.ValueKind == JsonValueKind.String)
+        {
+            // Provider IDs and unknown UIA elements have no known native process.
+            var elementId = id.GetString()!;
+            if (state.Providers.TryResolve(elementId, out _) || !state.ElementTable.TryGetValue(elementId, out var element))
+                return null;
+            warning = ProcessIntegrity.WarningForProcess(element.CurrentProcessId);
+        }
+        else
+        {
+            warning = isSearch ? state.RootIntegrityWarning : null;
+        }
+        return isSearch && warning != null ? $"Search context: {warning}" : warning;
     }
 
     /// <summary>

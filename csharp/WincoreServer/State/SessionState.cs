@@ -62,15 +62,13 @@ public class SessionState : ISessionContext
     internal string? RootIntegrityWarning { get; private set; }
     private string? _pendingIntegrityWarning;
 
-    public void SetRoot(IUIAutomationElement? element)
+    public void SetRoot(IUIAutomationElement? element) =>
+        SetRoot(element, element?.CurrentNativeWindowHandle ?? IntPtr.Zero, null);
+
+    internal void SetRoot(IUIAutomationElement? element, IntPtr handle, string? warning)
     {
         RootElement = element;
-        RootNativeWindowHandle = element?.CurrentNativeWindowHandle ?? IntPtr.Zero;
-        SetRootIntegrityWarning(ProcessIntegrity.WarningForRoot(element, RootNativeWindowHandle));
-    }
-
-    internal void SetRootIntegrityWarning(string? warning)
-    {
+        RootNativeWindowHandle = handle;
         if (warning == RootIntegrityWarning) return;
         RootIntegrityWarning = warning;
         _pendingIntegrityWarning = warning;

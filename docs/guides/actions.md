@@ -11,8 +11,10 @@ source types: `pointer` (mouse only; touch/pen not supported), `key`,
 Windows can discard mouse and keyboard input from a process running at a lower
 integrity level than the target. The window may still be visible in page source.
 WinCore warns when the attached window belongs to a higher-integrity process.
-If Windows denies the integrity query, a server running below High reports that
-the target **may** be elevated. A server with UIAccess skips these warnings.
+With UIAccess, the warning applies to High and System targets above the
+server's own integrity level. If Windows denies the integrity query, a server
+running below High reports that the target may be elevated or owned by
+another account.
 
 On an access-denied error, a command on a native UI Automation element checks
 the process that owns that element. A search started at an element or session

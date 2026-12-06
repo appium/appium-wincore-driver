@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using WincoreServer.Commands;
 using WincoreServer.Diagnostics;
 using WincoreServer.Protocol;
 using WincoreServer.Server;
@@ -36,24 +37,36 @@ public class ProcessIntegrityTests
         if (expected) Assert.Contains("1234", warning);
     }
 
-    [Fact]
-    public void DeniedTokenQueriesAreReportedAsPossibleElevation()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeniedTokenQueriesReportAnUnknownLevel(bool uiAccess)
     {
-        var warning = ProcessIntegrity.Compare(1234, 0x2000, false, null, true);
+        var warning = ProcessIntegrity.Compare(1234, 0x2000, uiAccess, null, true);
         Assert.Contains("1234", warning);
         Assert.Contains("may be elevated", warning);
-        Assert.Null(ProcessIntegrity.Compare(1234, 0x3000, false, null, true));
-        Assert.Null(ProcessIntegrity.Compare(1234, 0x2000, false, null, false));
-        Assert.Null(ProcessIntegrity.Compare(1234, null, false, null, true));
+        Assert.Contains("another account", warning);
+        Assert.DoesNotContain("Run the target and Appium", warning);
+        Assert.Null(ProcessIntegrity.Compare(1234, 0x3000, uiAccess, null, true));
+        Assert.Null(ProcessIntegrity.Compare(1234, 0x2000, uiAccess, null, false));
+        Assert.Null(ProcessIntegrity.Compare(1234, null, uiAccess, null, true));
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(null)]
-    public void SkipsWarningsWhenUIAccessIsSetOrUnknown(bool? uiAccess)
+    [InlineData(0x2100, 0x3000, true)]
+    [InlineData(0x3000, 0x4000, true)]
+    [InlineData(0x3000, 0x3000, false)]
+    [InlineData(0x2000, 0x2100, false)]
+    public void UIAccessWarnsForHighOrSystemTargetsAboveTheServer(int server, int target, bool expected)
     {
-        Assert.Null(ProcessIntegrity.Compare(1234, 0x2000, uiAccess, 0x3000, false));
-        Assert.Null(ProcessIntegrity.Compare(1234, 0x2000, uiAccess, null, true));
+        Assert.Equal(expected, ProcessIntegrity.Compare(1234, server, true, target, false) != null);
+    }
+
+    [Fact]
+    public void SkipsWarningsWhenUIAccessIsUnknown()
+    {
+        Assert.Null(ProcessIntegrity.Compare(1234, 0x2000, null, 0x3000, false));
+        Assert.Null(ProcessIntegrity.Compare(1234, 0x2000, null, null, true));
     }
 
     [Fact]
@@ -69,13 +82,17 @@ public class ProcessIntegrityTests
     public void AChangedRootWarningCanBeDrainedOnceAndClearsWhenTheRootChanges()
     {
         var state = new SessionState();
-        state.SetRootIntegrityWarning("first");
-        state.SetRootIntegrityWarning("first");
+        var root = new FakeElement().Element;
+        state.SetRoot(root, IntPtr.Zero, "first");
         Assert.Equal("first", state.TakeIntegrityWarning());
+        state.SetRoot(root, IntPtr.Zero, "first");
         Assert.Null(state.TakeIntegrityWarning());
         Assert.Equal("first", state.RootIntegrityWarning);
+        state.SetRoot(root, IntPtr.Zero, "second");
         state.SetRoot(null);
-        state.SetRootIntegrityWarning("second");
+        Assert.Null(state.RootIntegrityWarning);
+        Assert.Null(state.TakeIntegrityWarning());
+        state.SetRoot(root, IntPtr.Zero, "second");
         Assert.Equal("second", state.TakeIntegrityWarning());
     }
 
@@ -91,14 +108,16 @@ public class ProcessIntegrityTests
             return Environment.ProcessId;
         };
         var state = new SessionState();
-        state.SetRootIntegrityWarning("previous root is elevated");
-
         state.SetRoot(child.Element);
+        Assert.False(processIdRead);
+        state.SetRoot(child.Element, IntPtr.Zero, "previous root is elevated");
+
+        SessionCommands.SetRootElementFromElementId(state, child.Element, default);
         Assert.True(processIdRead);
         Assert.Null(state.RootIntegrityWarning);
 
         child.Fake.Members["get_CurrentProcessId"] = _ => throw new COMException("stale element");
-        state.SetRoot(child.Element);
+        SessionCommands.SetRootElementFromElementId(state, child.Element, default);
         Assert.Same(child.Element, state.RootElement);
         Assert.Null(state.RootIntegrityWarning);
     }
@@ -107,7 +126,7 @@ public class ProcessIntegrityTests
     public void UsesTheActualElementOrSearchContextWhenExplainingAnError()
     {
         var state = new SessionState();
-        state.SetRootIntegrityWarning("root is elevated");
+        state.SetRoot(new FakeElement().Element, IntPtr.Zero, "root is elevated");
         var dispatcher = new CommandDispatcher();
         var denied = new InvalidOperationException("provider", new Win32Exception(5));
         string Message(string method, object? parameters = null, Exception? error = null) =>
@@ -119,6 +138,8 @@ public class ProcessIntegrityTests
         Assert.Contains("Search context: root is elevated", Message("findElement"));
         Assert.Contains("Search context: root is elevated", Message("findElements"));
         Assert.Contains("Search context: root is elevated", Message("evaluateXPath"));
+        Assert.Contains("Search context: root is elevated", Message("EvaluateXPath", new { contextElementId = (string?)null }));
+        Assert.Equal(denied.Message, Message("findElements", new { contextElementId = "unknown" }));
         Assert.Equal(denied.Message, Message("findElementFocused"));
         Assert.Equal(denied.Message, Message("getClipboardText"));
         Assert.Equal("unrelated", Message("findElement", error: new InvalidOperationException("unrelated")));

@@ -44,7 +44,6 @@ internal static class ProcessIntegrity
         try
         {
             var (level, uiAccess) = Server.Value;
-            if (!level.HasValue || uiAccess != false) return null;
             var target = ReadTarget(pid);
             return Compare(pid, level, uiAccess, target.Level, target.AccessDenied);
         }
@@ -56,16 +55,15 @@ internal static class ProcessIntegrity
 
     internal static string? Compare(int pid, int? server, bool? uiAccess, int? target, bool accessDenied)
     {
-        if (!server.HasValue || uiAccess != false) return null;
-        string reason;
-        if (target > server)
-            reason = $"Target process {pid} runs at a higher Windows integrity level than WincoreServer.";
-        else if (target is null && accessDenied && server < HighIntegrity)
-            reason = $"Access to integrity information for target process {pid} was denied. The target may be elevated.";
-        else
-            return null;
+        if (server is null || uiAccess is null) return null;
+        if (target > server && (uiAccess == false || target >= HighIntegrity))
+            return $"Target process {pid} runs at a higher Windows integrity level than WincoreServer. " +
+                "Windows UIPI can block input and UI Automation actions. Run the target and Appium at the same integrity level.";
 
-        return $"{reason} Windows UIPI can block input and UI Automation actions. Run the target and Appium at the same integrity level.";
+        if (target is null && accessDenied && server < HighIntegrity)
+            return $"Windows denied the integrity query for target process {pid}. The target may be elevated or owned by another account.";
+
+        return null;
     }
 
     internal static (int? Level, bool AccessDenied) ReadTarget(int pid)
