@@ -90,36 +90,77 @@ describe('actions', () => {
       const driver = createActionsDriver();
       queueResolved(driver.sendCommand, {x: 10, y: 20, width: 800, height: 600});
 
-      await performActions.call(driver, [
-        {
-          type: 'key',
-          id: 'kb',
-          actions: [
-            {type: 'keyDown', value: 'a'},
-            {type: 'keyUp', value: 'a'},
-          ],
-        },
-        {
-          type: 'pointer',
-          id: 'mouse',
-          parameters: {pointerType: 'mouse'},
-          actions: [
-            {type: 'pointerMove', origin: 'pointer', x: 15, y: -5, duration: 10},
-            {type: 'pointerDown', button: 0},
-            {type: 'pointerUp', button: 0},
-          ],
-        },
-        {
-          type: 'wheel',
-          id: 'wheel',
-          actions: [{type: 'scroll', origin: 'viewport', x: 5, y: 8, deltaX: 0, deltaY: -120, duration: 25}],
-        },
-        {
-          type: 'none',
-          id: 'wait',
-          actions: [{type: 'pause', duration: 40}],
-        },
-      ]);
+      const events: string[] = [];
+      user32.keyDown.mock.mockImplementation((key: string) => {
+        events.push(`keyDown:${key}`);
+      });
+      user32.keyUp.mock.mockImplementation((key: string) => {
+        events.push(`keyUp:${key}`);
+      });
+      user32.mouseMoveRelative.mock.mockImplementation(async () => {
+        events.push('mouseMoveRelative');
+      });
+      user32.mouseDown.mock.mockImplementation((button: number) => {
+        events.push(`mouseDown:${button}`);
+      });
+      user32.mouseUp.mock.mockImplementation((button: number) => {
+        events.push(`mouseUp:${button}`);
+      });
+      user32.mouseMoveAbsolute.mock.mockImplementation(async () => {
+        events.push('mouseMoveAbsolute');
+      });
+      user32.mouseScroll.mock.mockImplementation(() => {
+        events.push('mouseScroll');
+      });
+      sleep.mock.mockImplementation(async (ms: number) => {
+        events.push(`sleep:${ms}`);
+      });
+
+      try {
+        await performActions.call(driver, [
+          {
+            type: 'key',
+            id: 'kb',
+            actions: [
+              {type: 'keyDown', value: 'a'},
+              {type: 'keyUp', value: 'a'},
+            ],
+          },
+          {
+            type: 'pointer',
+            id: 'mouse',
+            parameters: {pointerType: 'mouse'},
+            actions: [
+              {type: 'pointerMove', origin: 'pointer', x: 15, y: -5, duration: 10},
+              {type: 'pointerDown', button: 0},
+              {type: 'pointerUp', button: 0},
+            ],
+          },
+          {
+            type: 'wheel',
+            id: 'wheel',
+            actions: [{type: 'scroll', origin: 'viewport', x: 5, y: 8, deltaX: 0, deltaY: -120, duration: 25}],
+          },
+          {
+            type: 'none',
+            id: 'wait',
+            actions: [{type: 'pause', duration: 40}],
+          },
+        ]);
+      } finally {
+        for (const fn of [
+          user32.keyDown,
+          user32.keyUp,
+          user32.mouseMoveRelative,
+          user32.mouseDown,
+          user32.mouseUp,
+          user32.mouseMoveAbsolute,
+          user32.mouseScroll,
+          sleep,
+        ]) {
+          fn.mock.restore();
+        }
+      }
 
       assertCalledWith(user32.keyDown, 'a');
       assertCalledWith(user32.keyUp, 'a');
@@ -130,6 +171,27 @@ describe('actions', () => {
       assertCalledWith(user32.mouseScroll, 0, -120);
       assertCalledWith(sleep, 25);
       assertCalledWith(sleep, 40);
+
+      // Tick 0 (keyDown, mouseMoveRelative, wheel move+scroll+sleep(25), pause(40))
+      // must finish before Tick 1 (keyUp, mouseDown), which must finish before Tick 2 (mouseUp).
+      const tick0Max = Math.max(
+        events.indexOf('keyDown:a'),
+        events.indexOf('mouseMoveRelative'),
+        events.indexOf('mouseMoveAbsolute'),
+        events.indexOf('mouseScroll'),
+        events.indexOf('sleep:25'),
+        events.indexOf('sleep:40'),
+      );
+      const tick1Min = Math.min(events.indexOf('keyUp:a'), events.indexOf('mouseDown:0'));
+      const tick1Max = Math.max(events.indexOf('keyUp:a'), events.indexOf('mouseDown:0'));
+      const tick2Idx = events.indexOf('mouseUp:0');
+      assert.ok(tick0Max >= 0 && tick0Max < tick1Min, `Expected tick 0 before tick 1, got: ${events.join(', ')}`);
+      assert.ok(tick1Max < tick2Idx, `Expected tick 1 before tick 2, got: ${events.join(', ')}`);
+      assert.ok(
+        events.indexOf('mouseMoveAbsolute') < events.indexOf('mouseScroll') &&
+          events.indexOf('mouseScroll') < events.indexOf('sleep:25'),
+        `Expected wheel steps in order, got: ${events.join(', ')}`,
+      );
       assert.equal(driver.mouseButtonsDown.size, 0);
       assert.equal(driver.keyboardState.pressed.size, 0);
     });

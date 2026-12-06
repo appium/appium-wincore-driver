@@ -2,7 +2,7 @@
  * Unit tests for pushFile and pullFile against a temporary directory.
  */
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {access, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterEach, beforeEach, describe, it} from 'node:test';
@@ -20,12 +20,12 @@ const {pullFile, pushFile} = await import('../../../lib/commands/extension.js');
 describe('pushFile / pullFile', () => {
   let tempDir: string;
 
-  beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), 'wincore-fs-'));
+  beforeEach(async () => {
+    tempDir = await mkdtemp(join(tmpdir(), 'wincore-fs-'));
   });
 
-  afterEach(() => {
-    rmSync(tempDir, {recursive: true, force: true});
+  afterEach(async () => {
+    await rm(tempDir, {recursive: true, force: true, maxRetries: 10, retryDelay: 50});
   });
 
   describe('pushFile', () => {
@@ -43,11 +43,11 @@ describe('pushFile / pullFile', () => {
       const nestedPath = join(tempDir, 'sub', 'dir', 'hello.txt');
 
       await pushFile.call(driver, nestedPath, Buffer.from('first version', 'utf8').toString('base64'));
-      assert.equal(existsSync(nestedPath), true);
-      assert.equal(readFileSync(nestedPath, 'utf8'), 'first version');
+      await assert.doesNotReject(access(nestedPath));
+      assert.equal(await readFile(nestedPath, 'utf8'), 'first version');
 
       await pushFile.call(driver, nestedPath, Buffer.from('second version', 'utf8').toString('base64'));
-      assert.equal(readFileSync(nestedPath, 'utf8'), 'second version');
+      assert.equal(await readFile(nestedPath, 'utf8'), 'second version');
     });
 
     it('round-trips binary data without corruption via pushFile -> pullFile', async () => {
@@ -71,7 +71,7 @@ describe('pushFile / pullFile', () => {
     it('returns base64-encoded content of an existing file and rejects for missing files', async () => {
       const driver = createMockDriver() as any;
       const filePath = join(tempDir, 'note.txt');
-      writeFileSync(filePath, 'hello wincore', 'utf8');
+      await writeFile(filePath, 'hello wincore', 'utf8');
 
       const encoded = await pullFile.call(driver, filePath);
       assert.equal(Buffer.from(encoded, 'base64').toString('utf8'), 'hello wincore');

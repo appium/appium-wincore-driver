@@ -28,9 +28,11 @@ function closeServer(server: http.Server): Promise<void> {
 
 describe('cdpRequest', () => {
   it('fetches and parses JSON from the CDP endpoint and logs when bound to a driver', async () => {
+    let capturedMethod: string | undefined;
+    let capturedUrl: string | undefined;
     const {server, port} = await startServer((req, res) => {
-      assert.equal(req.method, 'GET');
-      assert.equal(req.url, '/json/version');
+      capturedMethod = req.method;
+      capturedUrl = req.url;
       res.writeHead(200, {'Content-Type': 'application/json'});
       res.end(JSON.stringify({Browser: 'Edg/124.0', 'Protocol-Version': '1.3'}));
     });
@@ -44,6 +46,8 @@ describe('cdpRequest', () => {
         timeout: 2000,
       });
 
+      assert.equal(capturedMethod, 'GET');
+      assert.equal(capturedUrl, '/json/version');
       assert.deepEqual(result, {Browser: 'Edg/124.0', 'Protocol-Version': '1.3'});
       assert.equal(debug.mock.callCount(), 1);
       assert.match(String(debug.mock.calls[0].arguments[0]), /127\.0\.0\.1:\d+\/json\/version/);
