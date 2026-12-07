@@ -139,6 +139,7 @@ describe('server-session', () => {
       const driverAuto = createSessionDriver({app: 'none', webviewEnabled: true});
       await startServerSession.call(driverAuto);
       assertCalledTimes(getFreePort, 1);
+      assertCalledWith(getFreePort, {port: [10900, 11000]});
       assert.equal(driverAuto.webviewDevtoolsPort, 10942);
       const autoEnv = createdClients[1].start.mock.calls[0].arguments[1] as NodeJS.ProcessEnv;
       assert.equal(autoEnv.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, '--remote-debugging-port=10942');

@@ -29,7 +29,23 @@ describe('pushFile / pullFile', () => {
   });
 
   describe('pushFile', () => {
-    it('asserts MODIFY_FS_FEATURE and validates required arguments', async () => {
+    it('blocks file writes before touching disk when MODIFY_FS_FEATURE is disabled', async () => {
+      const driver = createMockDriver() as any;
+      driver.assertFeatureEnabled.mock.mockImplementation(() => {
+        throw new Error('modify_fs feature is not enabled');
+      });
+      const blockedPath = join(tempDir, 'blocked', 'secret.txt');
+
+      await assert.rejects(
+        pushFile.call(driver, blockedPath, Buffer.from('nope', 'utf8').toString('base64')),
+        /modify_fs feature is not enabled/,
+      );
+      assertCalledWith(driver.assertFeatureEnabled, MODIFY_FS_FEATURE);
+      await assert.rejects(access(blockedPath), {code: 'ENOENT'});
+      await assert.rejects(access(join(tempDir, 'blocked')), {code: 'ENOENT'});
+    });
+
+    it('validates required arguments', async () => {
       const driver = createMockDriver() as any;
 
       await assert.rejects(pushFile.call(driver, '', 'YWJj'), errors.InvalidArgumentError);
@@ -62,7 +78,19 @@ describe('pushFile / pullFile', () => {
   });
 
   describe('pullFile', () => {
-    it('asserts MODIFY_FS_FEATURE and rejects missing remotePath', async () => {
+    it('blocks reading an existing file when MODIFY_FS_FEATURE is disabled', async () => {
+      const driver = createMockDriver() as any;
+      driver.assertFeatureEnabled.mock.mockImplementation(() => {
+        throw new Error('modify_fs feature is not enabled');
+      });
+      const existingPath = join(tempDir, 'existing.txt');
+      await writeFile(existingPath, 'sensitive', 'utf8');
+
+      await assert.rejects(pullFile.call(driver, existingPath), /modify_fs feature is not enabled/);
+      assertCalledWith(driver.assertFeatureEnabled, MODIFY_FS_FEATURE);
+    });
+
+    it('rejects missing remotePath', async () => {
       const driver = createMockDriver() as any;
       await assert.rejects(pullFile.call(driver, ''), errors.InvalidArgumentError);
       assertCalledWith(driver.assertFeatureEnabled, MODIFY_FS_FEATURE);
