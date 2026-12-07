@@ -254,9 +254,10 @@ describe('actions', () => {
   describe('handleSingleWheelAction', () => {
     it('moves cursor, scrolls, and optionally pauses on scroll actions', async () => {
       const driver = createActionsDriver();
+      queueResolved(driver.sendCommand, {x: 10, y: 20, width: 800, height: 600});
       await handleSingleWheelAction.call(driver, {
         type: 'scroll',
-        origin: 'pointer',
+        origin: 'viewport',
         x: 3,
         y: 4,
         deltaX: 10,
@@ -264,16 +265,17 @@ describe('actions', () => {
         duration: 50,
       });
 
-      assertCalledWith(user32.mouseMoveRelative, 3, 4, 0, undefined);
+      assertCalledWith(user32.mouseMoveAbsolute, 13, 24, 0, undefined);
       assertCalledWith(user32.mouseScroll, 10, -20);
       assertCalledWith(sleep, 50);
     });
 
     it('skips sleep on scroll and pause when duration is absent or zero', async () => {
       const driver = createActionsDriver();
+      queueResolved(driver.sendCommand, {x: 10, y: 20, width: 800, height: 600});
       await handleSingleWheelAction.call(driver, {
         type: 'scroll',
-        origin: 'pointer',
+        origin: 'viewport',
         x: 0,
         y: 0,
         deltaX: 0,

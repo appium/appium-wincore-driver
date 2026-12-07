@@ -146,21 +146,60 @@ describe('server-session', () => {
     });
 
     it('restarts the server and retries when init fails with a COM type initializer error', async () => {
-      const driver = createSessionDriver({app: 'none'});
-      let initCalls = 0;
-      driver.sendCommand.mock.mockImplementation(async (method: string) => {
-        if (method === 'init' && ++initCalls === 1) {
-          throw new Error('The type initializer for UIAutomation threw an exception.');
+      mock.timers.enable({apis: ['setTimeout']});
+      try {
+        const driver = createSessionDriver({app: 'none'});
+        let initCalls = 0;
+        driver.sendCommand.mock.mockImplementation(async (method: string) => {
+          if (method === 'init' && ++initCalls === 1) {
+            throw new Error('The type initializer for UIAutomation threw an exception.');
+          }
+          return null;
+        });
+
+        const startPromise = startServerSession.call(driver);
+        await new Promise((resolve) => setImmediate(resolve));
+        mock.timers.tick(500);
+        await startPromise;
+
+        assert.equal(createdClients.length, 2);
+        assertCalledTimes(createdClients[0].dispose, 1);
+        assertCalledTimes(createdClients[1].start, 1);
+        assertCalledWith(driver.sendCommand, 'setRootElementNull', {});
+      } finally {
+        mock.timers.reset();
+      }
+    });
+
+    it('rethrows the COM type initializer error after exhausting MAX_INIT_RETRIES', async () => {
+      mock.timers.enable({apis: ['setTimeout']});
+      try {
+        const driver = createSessionDriver({app: 'none'});
+        driver.sendCommand.mock.mockImplementation(async (method: string) => {
+          if (method === 'init') {
+            throw new Error('The type initializer for UIAutomation threw an exception.');
+          }
+          return null;
+        });
+
+        const rejection = assert.rejects(
+          startServerSession.call(driver),
+          /The type initializer for UIAutomation threw an exception/,
+        );
+        for (let retry = 0; retry < 4; retry++) {
+          await new Promise((resolve) => setImmediate(resolve));
+          mock.timers.tick(500);
         }
-        return null;
-      });
+        await rejection;
 
-      await startServerSession.call(driver);
-
-      assert.equal(createdClients.length, 2);
-      assertCalledTimes(createdClients[0].dispose, 1);
-      assertCalledTimes(createdClients[1].start, 1);
-      assertCalledWith(driver.sendCommand, 'setRootElementNull', {});
+        assert.equal(createdClients.length, 5);
+        for (let i = 0; i < 4; i++) {
+          assertCalledTimes(createdClients[i].dispose, 1);
+        }
+        assertNotCalled(createdClients[4].dispose);
+      } finally {
+        mock.timers.reset();
+      }
     });
 
     it('propagates non-type-initializer init errors immediately without retrying', async () => {
