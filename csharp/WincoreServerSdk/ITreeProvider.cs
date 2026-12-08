@@ -15,8 +15,11 @@ namespace Wincore.ServerSdk;
 /// Implementations own their connection + element cache and must be thread-safe for
 /// the host's single request-loop thread (calls are serialized).
 ///
-/// Capabilities added after SDK 1.0 carry a default "not supported" body — see the
-/// optional capabilities section. Window operations (maximize / move / close …) are
+/// Capabilities added after SDK 1.0 carry a default body, so older plugins keep loading —
+/// see the optional capabilities section. Most throw "not supported". Those where the
+/// host already holds a UI Automation answer (<see cref="ElementAtPoint"/>,
+/// <see cref="GetFocusedElement"/>) instead return null, which means "no answer: keep
+/// the UI Automation element". Window operations (maximize / move / close …) are
 /// deliberately absent: the host always performs them through UI Automation.
 /// </summary>
 public interface ITreeProvider : IDisposable
@@ -150,9 +153,9 @@ public interface ITreeProvider : IDisposable
 
     /// <summary>
     /// The deepest element of this provider's tree at a screen point, for a top-level
-    /// window this provider <see cref="OwnsWindow"/>s. Backs <c>windows: elementAtPoint</c>,
-    /// which always returns the UI Automation element at the point as well; this adds the
-    /// provider's view of the same spot. Only consulted while <see cref="IsAttached"/>.
+    /// window this provider <see cref="OwnsWindow"/>s. The host always reports the UI
+    /// Automation element at the point as well; this adds the provider's view of the same
+    /// spot. Only consulted while <see cref="IsAttached"/>.
     /// The default returns null, so a provider that does not implement it yet simply
     /// contributes no element.
     /// </summary>
@@ -166,8 +169,8 @@ public interface ITreeProvider : IDisposable
     /// <summary>
     /// The element of this provider's tree that has keyboard focus, for the top-level window
     /// holding the UI Automation focused element, when this provider <see cref="OwnsWindow"/>s it.
-    /// Backs the active-element command (<c>findElementFocused</c>): a non-null id is returned
-    /// to the client instead of the UI Automation focused element, which for a provider-owned
+    /// Backs the host's active element: a non-null id is returned to the client instead of
+    /// the UI Automation focused element, which for a provider-owned
     /// window is usually just the opaque host pane. Only consulted while
     /// <see cref="IsAttached"/>. The default returns null, so the host keeps answering
     /// with the UI Automation focused element until a provider implements it.

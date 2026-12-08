@@ -63,7 +63,8 @@ The server asks only an attached provider whose `OwnsWindow` matches the
 element's top-level window. That is the window's real root, so an owned
 dialog is asked about as itself, not as its owner frame. Return null to
 leave the UI Automation answer in place. If the provider throws, the
-server logs the error and uses the UI Automation answer.
+server logs the error and uses the UI Automation answer. A stale element
+or closed window is the exception: the client gets the usual error.
 
 ## Compatibility
 
@@ -71,3 +72,10 @@ New `ITreeProvider` capabilities get a default implementation, so
 plugins built against an older SDK keep loading. Most throw "not
 supported"; `ElementAtPoint` and `GetFocusedElement` return null, which
 means "no answer" and keeps the UI Automation result.
+
+The reverse does not hold. A plugin built against SDK 1.4.0 that
+overrides `ElementAtPoint` or `GetFocusedElement` needs a server that
+ships SDK 1.4.0 or later. The loader checks only the major version, so
+on an older server the plugin either fails to bind the newer SDK
+assembly or loads with its overrides never called. The only sign is a
+generic load-failure line in the server log.

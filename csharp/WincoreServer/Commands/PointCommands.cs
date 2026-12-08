@@ -22,15 +22,29 @@ public static class PointCommands
         var y = ReadCoordinate(p, "y");
 
         var element = state.Automation.ElementFromPoint(new tagPOINT { x = x, y = y });
+        return Resolve(state, element, x, y, e => TopLevelWindow.Of(state, e));
+    }
+
+    /// <summary>
+    /// Builds the result for the UIA element found at the point. The top-level window walk
+    /// (<paramref name="windowOf"/>) only serves to ask providers, so it is skipped when
+    /// none is attached.
+    /// </summary>
+    internal static ElementAtPointResult Resolve(SessionState state, IUIAutomationElement? element,
+        int x, int y, Func<IUIAutomationElement, (IntPtr Hwnd, string Title)> windowOf)
+    {
         // Try-save: the element at a point can vanish at once (tooltip, closing popup);
         // the provider half of the answer is still worth returning.
         var elementId = element != null ? state.TrySaveElementAndReturnId(element) : null;
+        if (element == null || !state.Providers.HasAttached)
+        {
+            return new ElementAtPointResult(elementId, null, null);
+        }
 
-        var (hwnd, title) = element != null ? TopLevelWindow.Of(state, element) : (IntPtr.Zero, "");
+        var (hwnd, title) = windowOf(element);
         var (providerName, providerElementId) = hwnd == IntPtr.Zero
             ? (null, null)
             : ResolveProviderElement(state.Providers, hwnd, title, x, y);
-
         return new ElementAtPointResult(elementId, providerName, providerElementId);
     }
 
@@ -41,12 +55,11 @@ public static class PointCommands
     /// that fails is logged and contributes nothing, so the UIA element is still returned.
     /// </summary>
     internal static (string? Name, string? ElementId) ResolveProviderElement(
-        ProviderRegistry providers, IntPtr hwnd, string windowTitle, int x, int y)
-    {
-        var id = providers.AskWindowOwner(hwnd, windowTitle, "ElementAtPoint",
-            provider => provider.ElementAtPoint(hwnd, windowTitle, x, y), out var owner);
-        return id == null ? (null, null) : (owner!.Name, id);
-    }
+        ProviderRegistry providers, IntPtr hwnd, string windowTitle, int x, int y) =>
+        providers.AskWindowOwner(hwnd, windowTitle, "ElementAtPoint",
+            provider => provider.ElementAtPoint(hwnd, windowTitle, x, y)) is { } answer
+            ? (answer.Provider.Name, answer.ElementId)
+            : (null, null);
 
     internal static int ReadCoordinate(JsonElement parameters, string name)
     {
@@ -56,9 +69,9 @@ public static class PointCommands
         {
             throw new ArgumentException($"'{name}' must be a number.");
         }
-        // Range-check before the cast: an unchecked cast of a huge value would silently
-        // pick a different point.
-        var value = Math.Round(prop.GetDouble());
+        // Half a pixel rounds away from zero (2.5 -> 3), not to even. Range-check before
+        // the cast: an unchecked cast of a huge value would silently pick a different point.
+        var value = Math.Round(prop.GetDouble(), MidpointRounding.AwayFromZero);
         if (!double.IsFinite(value) || value < int.MinValue || value > int.MaxValue)
         {
             throw new ArgumentException($"'{name}' must be a screen coordinate within the 32-bit integer range.");

@@ -273,6 +273,8 @@ public class ElementRoutingTests
 
     [Theory]
     [InlineData("""{"x":10.6,"y":3}""", 11)]
+    [InlineData("""{"x":2.5,"y":3}""", 3)]
+    [InlineData("""{"x":-2.5,"y":3}""", -3)]
     [InlineData("""{"x":-5,"y":3}""", -5)]
     public void ElementAtPoint_ReadsAndRoundsCoordinates(string json, int expected) =>
         Assert.Equal(expected, PointCommands.ReadCoordinate(JsonDocument.Parse(json).RootElement, "x"));
@@ -284,6 +286,113 @@ public class ElementRoutingTests
     [InlineData("""{"x":-2147483649,"y":3}""")]
     public void ElementAtPoint_RejectsMissingOrNonNumericCoordinate(string json) =>
         Assert.Throws<ArgumentException>(() => Execute("elementAtPoint", json));
+
+    [Fact]
+    public void ElementAtPoint_StaleProviderAnswer_SurfacesTheError()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.WindowQueryThrows = FakeElement.ElementNotAvailable();
+
+        Assert.Throws<System.Runtime.InteropServices.COMException>(
+            () => PointCommands.ResolveProviderElement(_state.Providers, new IntPtr(42), "Target", 1, 2));
+    }
+
+    private static FakeElement UiaElement(params int[] runtimeId)
+    {
+        var element = new FakeElement();
+        element.Fake.Members["GetRuntimeId"] = _ => runtimeId;
+        return element;
+    }
+
+    private static (IntPtr, string) NoWalk(IUIAutomationElement _) =>
+        throw new InvalidOperationException("The window walk must be skipped.");
+
+    private static (IntPtr, string) Window42(IUIAutomationElement _) => (new IntPtr(42), "Target");
+
+    [Fact]
+    public void ElementAtPoint_NoProviderAttached_SkipsTheWindowWalk()
+    {
+        var result = PointCommands.Resolve(new SessionState(), UiaElement(42, 7).Element, 1, 2, NoWalk);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), result);
+    }
+
+    [Fact]
+    public void ElementAtPoint_ProviderOwnsTheWindow_ReturnsBothElements()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        var result = PointCommands.Resolve(_state, UiaElement(42, 7).Element, 1, 2, Window42);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", "fake", "fake:at:1,2"), result);
+    }
+
+    [Fact]
+    public void ElementAtPoint_UiaElementVanished_StillReturnsTheProviderElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        var vanished = new FakeElement();
+        vanished.Fake.Members["GetRuntimeId"] = _ => throw FakeElement.ElementNotAvailable();
+
+        var result = PointCommands.Resolve(_state, vanished.Element, 1, 2, Window42);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult(null, "fake", "fake:at:1,2"), result);
+    }
+
+    [Fact]
+    public void ElementAtPoint_NoUiaElement_ReturnsNothing()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        var result = PointCommands.Resolve(_state, null, 1, 2, NoWalk);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult(null, null, null), result);
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_NoTopLevelWindow_SkipsProviders()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        var result = PointCommands.Resolve(_state, UiaElement(42, 7).Element, 1, 2, _ => (IntPtr.Zero, ""));
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), result);
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void Focused_NoProviderAttached_SkipsTheWindowWalk() =>
+        Assert.Equal("42.7", FindCommands.ResolveFocused(new SessionState(), UiaElement(42, 7).Element, NoWalk));
+
+    [Fact]
+    public void Focused_ProviderOwnsTheWindow_ItsElementWins()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        Assert.Equal("fake:focused", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, Window42));
+        Assert.Empty(_state.ElementTable);
+    }
+
+    [Fact]
+    public void Focused_WindowNotOwned_SavesTheUiaElement()
+    {
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, Window42));
+        Assert.True(_state.ElementTable.ContainsKey("42.7"));
+    }
+
+    [Fact]
+    public void Focused_NoTopLevelWindow_SavesTheUiaElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, _ => (IntPtr.Zero, "")));
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void Focused_NothingFocused_IsNoSuchElement() =>
+        Assert.Throws<KeyNotFoundException>(() => FindCommands.ResolveFocused(_state, null, NoWalk));
 
     /// <summary>
     /// Records every call. Overrides only <see cref="ITreeProvider.Collapse"/>,

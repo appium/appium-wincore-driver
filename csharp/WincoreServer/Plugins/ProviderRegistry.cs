@@ -1,4 +1,5 @@
 using Wincore.ServerSdk;
+using WincoreServer.Server;
 
 namespace WincoreServer.Plugins;
 
@@ -51,27 +52,33 @@ public sealed class ProviderRegistry : IDisposable
     }
 
     /// <summary>
-    /// Asks the attached provider that owns a top-level window for an element id, for
-    /// commands that already hold a UI Automation answer to fall back on. A provider
-    /// failure (a dead bridge still reporting attached, a plugin bug) is logged and read
-    /// as "no answer" rather than failing the command.
+    /// True when at least one registered provider is attached. Commands that only consult
+    /// providers by window check this first, to skip the UIA walk to the top-level window
+    /// in the common session with no provider attached.
     /// </summary>
-    /// <returns>The provider's element id, or null when no provider owns the window,
-    /// it has no answer, or it failed.</returns>
-    public string? AskWindowOwner(IntPtr hwnd, string windowTitle, string operation,
-        Func<ITreeProvider, string?> ask, out ITreeProvider? owner)
+    public bool HasAttached => _providers.Any(p => p.IsAttached);
+
+    /// <summary>
+    /// Asks the attached provider that owns a top-level window for an element id, for
+    /// commands that already hold a UI Automation answer to fall back on. A failure of the
+    /// provider's answer (a dead bridge still reporting attached, a plugin bug) is logged
+    /// and read as "no answer" rather than failing the command; a stale element or closed
+    /// window still surfaces as the usual error.
+    /// </summary>
+    /// <returns>The owning provider and its element id, or null when no provider owns the
+    /// window, it has no answer, or it failed.</returns>
+    public (ITreeProvider Provider, string ElementId)? AskWindowOwner(IntPtr hwnd, string windowTitle,
+        string operation, Func<ITreeProvider, string?> ask)
     {
-        owner = null;
+        if (!TryResolveWindow(hwnd, windowTitle, out var provider)) return null;
         try
         {
-            if (!TryResolveWindow(hwnd, windowTitle, out var provider)) return null;
-            owner = provider;
-            return ask(provider);
+            return ask(provider) is { } id ? (provider, id) : null;
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (Exception ex) when (!JsonRpcServer.IsGone(ex))
         {
             Console.Error.WriteLine(
-                $"[plugins] '{owner?.Name ?? "?"}' {operation} failed, using UI Automation instead: {ex.GetType().Name}: {ex.Message}");
+                $"[plugins] '{provider.Name}' {operation} failed, using UI Automation instead: {ex.GetType().Name}: {ex.Message}");
             return null;
         }
     }
