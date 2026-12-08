@@ -35,14 +35,15 @@ public static class PointCommands
     /// <summary>
     /// The element the attached provider owning <paramref name="hwnd"/> resolves at the
     /// point, if any. A provider that has not implemented
-    /// <see cref="Wincore.ServerSdk.ITreeProvider.ElementAtPoint"/> yet returns null.
+    /// <see cref="Wincore.ServerSdk.ITreeProvider.ElementAtPoint"/> yet returns null; one
+    /// that fails is logged and contributes nothing, so the UIA element is still returned.
     /// </summary>
     internal static (string? Name, string? ElementId) ResolveProviderElement(
         ProviderRegistry providers, IntPtr hwnd, string windowTitle, int x, int y)
     {
-        if (!providers.TryResolveWindow(hwnd, windowTitle, out var provider)) return (null, null);
-        var id = provider.ElementAtPoint(hwnd, windowTitle, x, y);
-        return id == null ? (null, null) : (provider.Name, id);
+        var id = providers.AskWindowOwner(hwnd, windowTitle, "ElementAtPoint",
+            provider => provider.ElementAtPoint(hwnd, windowTitle, x, y), out var owner);
+        return id == null ? (null, null) : (owner!.Name, id);
     }
 
     internal static int ReadCoordinate(JsonElement parameters, string name)

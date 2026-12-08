@@ -172,11 +172,14 @@ public static class FindCommands
         return state.SaveElementAndReturnId(focused);
     }
 
-    /// <summary>The focused element of the attached provider owning <paramref name="hwnd"/>, if any.</summary>
+    /// <summary>
+    /// The focused element of the attached provider owning <paramref name="hwnd"/>, if any.
+    /// A provider that fails is logged and treated as having no answer, so the UIA focused
+    /// element is returned instead.
+    /// </summary>
     internal static string? ResolveProviderFocus(ProviderRegistry providers, IntPtr hwnd, string windowTitle) =>
-        providers.TryResolveWindow(hwnd, windowTitle, out var provider)
-            ? provider.GetFocusedElement(hwnd, windowTitle)
-            : null;
+        providers.AskWindowOwner(hwnd, windowTitle, "GetFocusedElement",
+            provider => provider.GetFocusedElement(hwnd, windowTitle), out _);
 
     public static object? SaveRootElementToTable(SessionState state, JsonElement? parameters)
     {

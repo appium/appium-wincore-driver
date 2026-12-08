@@ -50,6 +50,32 @@ public sealed class ProviderRegistry : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// Asks the attached provider that owns a top-level window for an element id, for
+    /// commands that already hold a UI Automation answer to fall back on. A provider
+    /// failure (a dead bridge still reporting attached, a plugin bug) is logged and read
+    /// as "no answer" rather than failing the command.
+    /// </summary>
+    /// <returns>The provider's element id, or null when no provider owns the window,
+    /// it has no answer, or it failed.</returns>
+    public string? AskWindowOwner(IntPtr hwnd, string windowTitle, string operation,
+        Func<ITreeProvider, string?> ask, out ITreeProvider? owner)
+    {
+        owner = null;
+        try
+        {
+            if (!TryResolveWindow(hwnd, windowTitle, out var provider)) return null;
+            owner = provider;
+            return ask(provider);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Console.Error.WriteLine(
+                $"[plugins] '{owner?.Name ?? "?"}' {operation} failed, using UI Automation instead: {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
     public void Dispose()
     {
         foreach (var p in _providers)

@@ -234,6 +234,28 @@ public class ElementRoutingTests
     }
 
     [Fact]
+    public void ElementAtPoint_ProviderFails_ContributesNothing()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.WindowQueryThrows = new InvalidOperationException("bridge disconnected");
+
+        var result = PointCommands.ResolveProviderElement(_state.Providers, new IntPtr(42), "Target", 1, 2);
+
+        Assert.Equal((null, null), result);
+        Assert.Equal(["ElementAtPoint:42@1,2"], _fake.Calls);
+    }
+
+    [Fact]
+    public void FocusedElement_ProviderFails_FallsBackToUia()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.WindowQueryThrows = new InvalidOperationException("bridge disconnected");
+
+        Assert.Null(FindCommands.ResolveProviderFocus(_state.Providers, new IntPtr(42), "Target"));
+        Assert.Equal(["GetFocusedElement:42"], _fake.Calls);
+    }
+
+    [Fact]
     public void FocusedElement_WindowNotOwned_FallsBackToUia()
     {
         Assert.Null(FindCommands.ResolveProviderFocus(_state.Providers, new IntPtr(42), "Other"));
@@ -308,10 +330,18 @@ public class ElementRoutingTests
         public void Collapse(string elementId) => Record(nameof(Collapse), elementId);
         public string? FindItemInContainer(string containerId, string name) =>
             (string?)Record(nameof(FindItemInContainer), containerId, $"fake:item:{name}");
-        public string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y) =>
-            (string?)Record(nameof(ElementAtPoint), $"{hwnd}@{x},{y}", $"fake:at:{x},{y}");
-        public string? GetFocusedElement(IntPtr hwnd, string windowTitle) =>
-            (string?)Record(nameof(GetFocusedElement), hwnd.ToString(), "fake:focused");
+        /// <summary>When set, ElementAtPoint and GetFocusedElement throw it after recording the call.</summary>
+        public Exception? WindowQueryThrows { get; set; }
+        public string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y)
+        {
+            Record(nameof(ElementAtPoint), $"{hwnd}@{x},{y}");
+            return WindowQueryThrows != null ? throw WindowQueryThrows : $"fake:at:{x},{y}";
+        }
+        public string? GetFocusedElement(IntPtr hwnd, string windowTitle)
+        {
+            Record(nameof(GetFocusedElement), hwnd.ToString());
+            return WindowQueryThrows != null ? throw WindowQueryThrows : "fake:focused";
+        }
 
         public void BuildPageSourceXml(string rootElementId, XmlDocument doc, XmlElement? parent)
         {

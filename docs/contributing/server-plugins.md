@@ -47,7 +47,27 @@ and can return entries a container has not created yet. When a provider
 does not implement it, or returns null, the driver searches the container's
 current descendants instead.
 
+`ElementAtPoint` and `GetFocusedElement` are optional too. They let a
+provider answer for a window UI Automation only sees as an opaque pane:
+
+- `ElementAtPoint(hwnd, windowTitle, x, y)` backs
+  [`windows: elementAtPoint`](../reference/execute-methods.md#windows-elementatpoint).
+  The command always returns the UI Automation element at the point;
+  the provider's element is added as `providerElement`. Coordinates are
+  physical screen pixels.
+- `GetFocusedElement(hwnd, windowTitle)` backs the WebDriver active
+  element (`findElementFocused`). A non-null id is returned instead of
+  the UI Automation focused element.
+
+The server asks only an attached provider whose `OwnsWindow` matches the
+element's top-level window. That is the window's real root, so an owned
+dialog is asked about as itself, not as its owner frame. Return null to
+leave the UI Automation answer in place. If the provider throws, the
+server logs the error and uses the UI Automation answer.
+
 ## Compatibility
 
-New `ITreeProvider` capabilities get a default "not supported"
-implementation, so plugins built against an older SDK keep loading.
+New `ITreeProvider` capabilities get a default implementation, so
+plugins built against an older SDK keep loading. Most throw "not
+supported"; `ElementAtPoint` and `GetFocusedElement` return null, which
+means "no answer" and keeps the UI Automation result.
