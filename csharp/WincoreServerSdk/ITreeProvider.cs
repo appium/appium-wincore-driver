@@ -148,6 +148,21 @@ public interface ITreeProvider : IDisposable
     /// <returns>The entry's id (minted by this provider), or null when there is no such entry.</returns>
     string? FindItemInContainer(string containerId, string name) => throw Unsupported(nameof(FindItemInContainer));
 
+    /// <summary>
+    /// The deepest element of this provider's tree at a screen point, for a top-level
+    /// window this provider <see cref="OwnsWindow"/>s. Backs <c>windows: elementAtPoint</c>,
+    /// which always returns the UI Automation element at the point as well; this adds the
+    /// provider's view of the same spot. Only consulted while <see cref="IsAttached"/>.
+    /// The default returns null, so a provider that does not implement it yet simply
+    /// contributes no element.
+    /// </summary>
+    /// <param name="hwnd">The top-level window under the point.</param>
+    /// <param name="windowTitle">That window's title, as passed to <see cref="OwnsWindow"/>.</param>
+    /// <param name="x">Screen x in physical pixels (the host is per-monitor DPI aware).</param>
+    /// <param name="y">Screen y in physical pixels.</param>
+    /// <returns>The element's id (minted by this provider), or null when there is none.</returns>
+    string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y) => null;
+
     private NotSupportedException Unsupported(string operation) =>
         new($"The '{Name}' tree provider does not support {operation}.");
 

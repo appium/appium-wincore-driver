@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Xml;
 using Wincore.ServerSdk;
+using WincoreServer.Commands;
+using WincoreServer.Plugins;
 using WincoreServer.Server;
 using WincoreServer.State;
 using WincoreServer.Uia3;
@@ -193,9 +195,50 @@ public class ElementRoutingTests
         }
     }
 
+    [Fact]
+    public void ElementAtPoint_OwningProvider_ResolvesItsElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        var result = PointCommands.ResolveProviderElement(_state.Providers, new IntPtr(42), "Target", 120, 80);
+
+        Assert.Equal(("fake", "fake:at:120,80"), result);
+        Assert.Equal(["ElementAtPoint:42@120,80"], _fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_WindowNotOwned_SkipsProviders()
+    {
+        var result = PointCommands.ResolveProviderElement(_state.Providers, new IntPtr(42), "Other", 1, 2);
+
+        Assert.Equal((null, null), result);
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_NotOverridden_SdkDefaultContributesNothing()
+    {
+        var providers = new ProviderRegistry();
+        providers.Register(new MinimalTreeProvider { OwnedWindow = new IntPtr(42) });
+
+        Assert.Equal((null, null), PointCommands.ResolveProviderElement(providers, new IntPtr(42), "Target", 1, 2));
+    }
+
+    [Theory]
+    [InlineData("""{"x":10.6,"y":3}""", 11)]
+    [InlineData("""{"x":-5,"y":3}""", -5)]
+    public void ElementAtPoint_ReadsAndRoundsCoordinates(string json, int expected) =>
+        Assert.Equal(expected, PointCommands.ReadCoordinate(JsonDocument.Parse(json).RootElement, "x"));
+
+    [Theory]
+    [InlineData("""{"y":3}""")]
+    [InlineData("""{"x":"10","y":3}""")]
+    public void ElementAtPoint_RejectsMissingOrNonNumericCoordinate(string json) =>
+        Assert.Throws<ArgumentException>(() => Execute("elementAtPoint", json));
+
     /// <summary>
-    /// Records every call. Overrides only <see cref="ITreeProvider.Collapse"/> and
-    /// <see cref="ITreeProvider.FindItemInContainer"/> among the optional capabilities, so
+    /// Records every call. Overrides only <see cref="ITreeProvider.Collapse"/>,
+    /// <see cref="ITreeProvider.FindItemInContainer"/> / <see cref="ITreeProvider.ElementAtPoint"/> among the optional capabilities, so
     /// the rest exercise the SDK default bodies.
     /// </summary>
     private sealed class FakeTreeProvider : ITreeProvider
@@ -239,6 +282,8 @@ public class ElementRoutingTests
         public void Collapse(string elementId) => Record(nameof(Collapse), elementId);
         public string? FindItemInContainer(string containerId, string name) =>
             (string?)Record(nameof(FindItemInContainer), containerId, $"fake:item:{name}");
+        public string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y) =>
+            (string?)Record(nameof(ElementAtPoint), $"{hwnd}@{x},{y}", $"fake:at:{x},{y}");
 
         public void BuildPageSourceXml(string rootElementId, XmlDocument doc, XmlElement? parent)
         {
@@ -258,7 +303,8 @@ public class ElementRoutingTests
         public IReadOnlyList<string> ElementIdPrefixes { get; } = ["min:"];
         public bool OwnsElementId(string elementId) => elementId.StartsWith("min:", StringComparison.Ordinal);
         public bool IsAttached => true;
-        public bool OwnsWindow(IntPtr hwnd, string windowTitle) => false;
+        public IntPtr OwnedWindow { get; init; }
+        public bool OwnsWindow(IntPtr hwnd, string windowTitle) => OwnedWindow != IntPtr.Zero && hwnd == OwnedWindow;
         public string? GetWindowRootId(IntPtr hwnd, string windowTitle) => null;
         public bool AutoRouteStandardFind => false;
         public bool AutoSwapsPageSource => false;

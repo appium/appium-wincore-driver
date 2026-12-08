@@ -32,6 +32,8 @@ public class CommandDispatcher
             ["saveRootElementToTable"] = FindCommands.SaveRootElementToTable,
             ["lookupElement"] = FindCommands.LookupElement,
             ["evaluateXPath"] = XPathCommands.EvaluateXPath,
+            // UIA element at a screen point, plus the owning tree provider's element there.
+            ["elementAtPoint"] = PointCommands.ElementAtPoint,
 
             // Element (non element-scoped; element-scoped commands are in AddElementRoutes)
             ["getRootRect"] = ElementCommands.GetRootRect,

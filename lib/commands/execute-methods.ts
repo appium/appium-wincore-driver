@@ -529,3 +529,47 @@ export async function emStopRecordingScreen(
 export async function emGetDpiScale(this: AppiumWincoreDriver): Promise<number> {
   return executeGetDpiScale.call(this);
 }
+
+/** Server result of `elementAtPoint`. */
+interface ElementAtPointResult {
+  elementId: string | null;
+  providerName: string | null;
+  providerElementId: string | null;
+}
+
+/** Result of `windows: elementAtPoint`. */
+export interface ElementAtPoint {
+  /** The UI Automation element at the point, as in the ordinary page source. */
+  element: Element | null;
+  /** The element an attached tree provider resolves at the point, when it owns the window there. */
+  providerElement: Element | null;
+  /** Name of the tree provider that resolved {@link ElementAtPoint.providerElement}. */
+  provider: string | null;
+}
+
+/**
+ * Resolves the element under a screen point: the UI Automation element, and, when an
+ * attached tree provider owns the top-level window under the point, that provider's element.
+ * @param x - Screen x in physical pixels.
+ * @param y - Screen y in physical pixels.
+ * @returns Both elements (either may be null) and the provider's name.
+ */
+export async function emElementAtPoint(this: AppiumWincoreDriver, x: number, y: number): Promise<ElementAtPoint> {
+  if (this.isIEContext()) {
+    throw new errors.NotImplementedError('windows: elementAtPoint requires the native Windows context');
+  }
+  for (const [name, value] of [
+    ['x', x],
+    ['y', y],
+  ] as const) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new errors.InvalidArgumentError(`'${name}' must be a finite number`);
+    }
+  }
+  const result = (await this.sendCommand('elementAtPoint', {x, y})) as ElementAtPointResult;
+  return {
+    element: result.elementId ? toElement(result.elementId) : null,
+    providerElement: result.providerElementId ? toElement(result.providerElementId) : null,
+    provider: result.providerElementId ? result.providerName : null,
+  };
+}

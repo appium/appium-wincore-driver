@@ -59,6 +59,39 @@ describe('execute (executeMethodMap dispatch)', () => {
     assertCalledTimes(driver.sendCommand, 0);
   });
 
+  it('resolves the UIA element and the tree-provider element at a point', async () => {
+    driver.sendCommand.mock.mockImplementation(async () => ({
+      elementId: '42.1.2',
+      providerName: 'prov',
+      providerElementId: 'prov:7',
+    }));
+    const result = await extension.execute.call(driver, 'windows: elementAtPoint', [{x: 120, y: 80}]);
+    assertCalledWith(driver.sendCommand, 'elementAtPoint', {x: 120, y: 80});
+    assert.deepEqual(result, {
+      element: {[W3C_ELEMENT_KEY]: '42.1.2'},
+      providerElement: {[W3C_ELEMENT_KEY]: 'prov:7'},
+      provider: 'prov',
+    });
+  });
+
+  it('returns null provider fields when no tree provider resolves the point', async () => {
+    driver.sendCommand.mock.mockImplementation(async () => ({
+      elementId: '42.1.2',
+      providerName: null,
+      providerElementId: null,
+    }));
+    const result = await extension.execute.call(driver, 'windows: elementAtPoint', [{x: 1, y: 2}]);
+    assert.deepEqual(result, {element: {[W3C_ELEMENT_KEY]: '42.1.2'}, providerElement: null, provider: null});
+  });
+
+  it('rejects a non-numeric elementAtPoint coordinate before dispatching to the native server', async () => {
+    await assert.rejects(
+      extension.execute.call(driver, 'windows: elementAtPoint', [{x: '1', y: 2}]),
+      errors.InvalidArgumentError,
+    );
+    assertCalledTimes(driver.sendCommand, 0);
+  });
+
   it('accepts the standard { elementId } opts object', async () => {
     const elementId = MOCK_ELEMENT[W3C_ELEMENT_KEY];
     await extension.execute.call(driver, 'windows: invoke', [{elementId}]);
