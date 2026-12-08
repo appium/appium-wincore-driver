@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using WincoreServer.Plugins;
 using WincoreServer.State;
@@ -25,10 +24,10 @@ public static class PointCommands
         var element = state.Automation.ElementFromPoint(new tagPOINT { x = x, y = y });
         var elementId = element != null ? state.SaveElementAndReturnId(element) : null;
 
-        var hwnd = TopLevelWindowAt(x, y);
+        var (hwnd, title) = element != null ? TopLevelWindow.Of(state, element) : (IntPtr.Zero, "");
         var (providerName, providerElementId) = hwnd == IntPtr.Zero
             ? (null, null)
-            : ResolveProviderElement(state.Providers, hwnd, WindowTitle(state, hwnd), x, y);
+            : ResolveProviderElement(state.Providers, hwnd, title, x, y);
 
         return new ElementAtPointResult(elementId, providerName, providerElementId);
     }
@@ -57,28 +56,4 @@ public static class PointCommands
         }
         return (int)Math.Round(prop.GetDouble());
     }
-
-    /// <summary>
-    /// Title as <c>getPageSource</c> / find pass it to <c>OwnsWindow</c>: the UIA name of
-    /// the window element.
-    /// </summary>
-    internal static string WindowTitle(SessionState state, IntPtr hwnd)
-    {
-        try { return state.Automation.ElementFromHandle(hwnd)?.get_CurrentName() ?? ""; }
-        catch { return ""; }
-    }
-
-    private static IntPtr TopLevelWindowAt(int x, int y)
-    {
-        var hwnd = WindowFromPoint(new tagPOINT { x = x, y = y });
-        return hwnd == IntPtr.Zero ? IntPtr.Zero : GetAncestor(hwnd, GA_ROOT);
-    }
-
-    private const uint GA_ROOT = 2;
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr WindowFromPoint(tagPOINT point);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
 }
