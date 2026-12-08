@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WincoreServer.Plugins;
 using WincoreServer.Server;
 using WincoreServer.State;
 using WincoreServer.Uia3;
@@ -152,11 +153,32 @@ public static class FindCommands
         }
     }
 
+    /// <summary>
+    /// The element with keyboard focus. When an attached tree provider owns the foreground
+    /// window, its focused element wins: UI Automation only sees the provider's host pane
+    /// there. A provider that answers null (the SDK default) falls back to UI Automation.
+    /// </summary>
     public static object? FindElementFocused(SessionState state, JsonElement? parameters)
     {
+        var foreground = GetForegroundWindow();
+        if (foreground != IntPtr.Zero
+            && ResolveProviderFocus(state.Providers, foreground, PointCommands.WindowTitle(state, foreground)) is { } providerId)
+        {
+            return providerId;
+        }
+
         var focused = state.Automation.GetFocusedElement();
         return state.SaveElementAndReturnId(focused);
     }
+
+    /// <summary>The focused element of the attached provider owning <paramref name="hwnd"/>, if any.</summary>
+    internal static string? ResolveProviderFocus(ProviderRegistry providers, IntPtr hwnd, string windowTitle) =>
+        providers.TryResolveWindow(hwnd, windowTitle, out var provider)
+            ? provider.GetFocusedElement(hwnd, windowTitle)
+            : null;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     public static object? SaveRootElementToTable(SessionState state, JsonElement? parameters)
     {

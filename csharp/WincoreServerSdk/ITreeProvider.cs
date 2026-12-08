@@ -163,6 +163,20 @@ public interface ITreeProvider : IDisposable
     /// <returns>The element's id (minted by this provider), or null when there is none.</returns>
     string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y) => null;
 
+    /// <summary>
+    /// The element of this provider's tree that has keyboard focus, for the foreground
+    /// top-level window when this provider <see cref="OwnsWindow"/>s it. Backs the
+    /// active-element command (<c>findElementFocused</c>): a non-null id is returned to the
+    /// client instead of the UI Automation focused element, which for a provider-owned
+    /// window is usually just the opaque host pane. Only consulted while
+    /// <see cref="IsAttached"/>. The default returns null, so the host keeps answering
+    /// with the UI Automation focused element until a provider implements it.
+    /// </summary>
+    /// <param name="hwnd">The foreground top-level window.</param>
+    /// <param name="windowTitle">That window's title, as passed to <see cref="OwnsWindow"/>.</param>
+    /// <returns>The focused element's id (minted by this provider), or null to fall back to UI Automation.</returns>
+    string? GetFocusedElement(IntPtr hwnd, string windowTitle) => null;
+
     private NotSupportedException Unsupported(string operation) =>
         new($"The '{Name}' tree provider does not support {operation}.");
 

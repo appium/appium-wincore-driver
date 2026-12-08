@@ -62,7 +62,7 @@ public static class PointCommands
     /// Title as <c>getPageSource</c> / find pass it to <c>OwnsWindow</c>: the UIA name of
     /// the window element.
     /// </summary>
-    private static string WindowTitle(SessionState state, IntPtr hwnd)
+    internal static string WindowTitle(SessionState state, IntPtr hwnd)
     {
         try { return state.Automation.ElementFromHandle(hwnd)?.get_CurrentName() ?? ""; }
         catch { return ""; }

@@ -224,6 +224,31 @@ public class ElementRoutingTests
         Assert.Equal((null, null), PointCommands.ResolveProviderElement(providers, new IntPtr(42), "Target", 1, 2));
     }
 
+    [Fact]
+    public void FocusedElement_OwningProvider_AnswersWithItsElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        Assert.Equal("fake:focused", FindCommands.ResolveProviderFocus(_state.Providers, new IntPtr(42), "Target"));
+        Assert.Equal(["GetFocusedElement:42"], _fake.Calls);
+    }
+
+    [Fact]
+    public void FocusedElement_WindowNotOwned_FallsBackToUia()
+    {
+        Assert.Null(FindCommands.ResolveProviderFocus(_state.Providers, new IntPtr(42), "Other"));
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void FocusedElement_NotOverridden_SdkDefaultFallsBackToUia()
+    {
+        var providers = new ProviderRegistry();
+        providers.Register(new MinimalTreeProvider { OwnedWindow = new IntPtr(42) });
+
+        Assert.Null(FindCommands.ResolveProviderFocus(providers, new IntPtr(42), "Target"));
+    }
+
     [Theory]
     [InlineData("""{"x":10.6,"y":3}""", 11)]
     [InlineData("""{"x":-5,"y":3}""", -5)]
@@ -238,7 +263,8 @@ public class ElementRoutingTests
 
     /// <summary>
     /// Records every call. Overrides only <see cref="ITreeProvider.Collapse"/>,
-    /// <see cref="ITreeProvider.FindItemInContainer"/> / <see cref="ITreeProvider.ElementAtPoint"/> among the optional capabilities, so
+    /// <see cref="ITreeProvider.FindItemInContainer"/>, <see cref="ITreeProvider.ElementAtPoint"/> and
+    /// <see cref="ITreeProvider.GetFocusedElement"/> among the optional capabilities, so
     /// the rest exercise the SDK default bodies.
     /// </summary>
     private sealed class FakeTreeProvider : ITreeProvider
@@ -284,6 +310,8 @@ public class ElementRoutingTests
             (string?)Record(nameof(FindItemInContainer), containerId, $"fake:item:{name}");
         public string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y) =>
             (string?)Record(nameof(ElementAtPoint), $"{hwnd}@{x},{y}", $"fake:at:{x},{y}");
+        public string? GetFocusedElement(IntPtr hwnd, string windowTitle) =>
+            (string?)Record(nameof(GetFocusedElement), hwnd.ToString(), "fake:focused");
 
         public void BuildPageSourceXml(string rootElementId, XmlDocument doc, XmlElement? parent)
         {
