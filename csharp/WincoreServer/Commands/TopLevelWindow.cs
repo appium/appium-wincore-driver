@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using WincoreServer.Server;
 using WincoreServer.State;
 using WincoreServer.Uia3;
 
@@ -25,19 +24,27 @@ internal static class TopLevelWindow
     public static (IntPtr Hwnd, string Title) Of(SessionState state, IUIAutomationElement element) =>
         Of(state.Automation, state.Automation.ControlViewWalker, element, RootWindowOf);
 
+    /// <summary>
+    /// <see cref="Of(SessionState, IUIAutomationElement)"/> with its collaborators passed in,
+    /// for tests. The walk reads each level's native window handle first and compares with
+    /// the desktop only at a level that has one, so a deep windowless chain (WPF, WinUI,
+    /// Chromium content) costs about two cross-process calls per level.
+    /// </summary>
+    /// <param name="rootWindowOf">Maps a window handle to its root window (GA_ROOT).</param>
     internal static (IntPtr Hwnd, string Title) Of(
         IUIAutomation automation, IUIAutomationTreeWalker walker, IUIAutomationElement element,
         Func<IntPtr, IntPtr> rootWindowOf)
     {
         try
         {
-            var desktop = automation.GetRootElement();
-            for (var current = element;
-                 current != null && automation.CompareElements(current, desktop) == 0;
-                 current = walker.GetParentElement(current))
+            IUIAutomationElement? desktop = null;
+            for (var current = element; current != null; current = walker.GetParentElement(current))
             {
                 var hwnd = current.CurrentNativeWindowHandle;
                 if (hwnd == IntPtr.Zero) continue;
+
+                desktop ??= automation.GetRootElement();
+                if (automation.CompareElements(current, desktop) != 0) return (IntPtr.Zero, "");
 
                 var root = rootWindowOf(hwnd);
                 if (root == IntPtr.Zero) return (IntPtr.Zero, "");
@@ -49,7 +56,7 @@ internal static class TopLevelWindow
             }
             return (IntPtr.Zero, "");
         }
-        catch (Exception ex) when (UiaErrors.IsExpected(ex) || JsonRpcServer.IsGone(ex))
+        catch (Exception ex) when (UiaErrors.IsExpected(ex) || UiaErrors.IsGone(ex))
         {
             return (IntPtr.Zero, "");
         }

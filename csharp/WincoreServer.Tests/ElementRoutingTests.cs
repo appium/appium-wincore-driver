@@ -328,15 +328,65 @@ public class ElementRoutingTests
     }
 
     [Fact]
-    public void ElementAtPoint_UiaElementVanished_StillReturnsTheProviderElement()
+    public void ElementAtPoint_UiaElementVanished_ReturnsNothingWithoutFailing()
     {
         _fake.OwnedWindow = new IntPtr(42);
         var vanished = new FakeElement();
         vanished.Fake.Members["GetRuntimeId"] = _ => throw FakeElement.ElementNotAvailable();
 
-        var result = PointCommands.Resolve(_state, vanished.Element, 1, 2, Window42);
+        var result = PointCommands.Resolve(_state, vanished.Element, 1, 2, NoWalk);
 
-        Assert.Equal(new PointCommands.ElementAtPointResult(null, "fake", "fake:at:1,2"), result);
+        Assert.Equal(new PointCommands.ElementAtPointResult(null, null, null), result);
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_OwnsWindowThrows_ReturnsTheUiaElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.OwnsWindowThrows = new InvalidOperationException("bridge disconnected");
+
+        var result = PointCommands.Resolve(_state, UiaElement(42, 7).Element, 1, 2, Window42);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), result);
+    }
+
+    [Fact]
+    public void Focused_OwnsWindowThrows_SavesTheUiaElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.OwnsWindowThrows = new InvalidOperationException("bridge disconnected");
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, Window42));
+    }
+
+    [Fact]
+    public void Focused_IsAttachedThrows_SkipsTheWindowWalk()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.IsAttachedThrows = new InvalidOperationException("bridge disconnected");
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, NoWalk));
+    }
+
+    [Fact]
+    public void Focused_ProviderAnswersWithAForeignId_IsIgnored()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.ForeignAnswer = true;
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, Window42));
+    }
+
+    [Fact]
+    public void ElementAtPoint_ProviderAnswersWithAForeignId_IsIgnored()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.ForeignAnswer = true;
+
+        var result = PointCommands.Resolve(_state, UiaElement(42, 7).Element, 1, 2, Window42);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), result);
     }
 
     [Fact]
@@ -413,9 +463,12 @@ public class ElementRoutingTests
         public string Name => "fake";
         public IReadOnlyList<string> ElementIdPrefixes { get; } = ["fake:"];
         public bool OwnsElementId(string elementId) => elementId.StartsWith("fake:", StringComparison.Ordinal);
-        public bool IsAttached => true;
+        public Exception? IsAttachedThrows { get; set; }
+        public bool IsAttached => IsAttachedThrows != null ? throw IsAttachedThrows : true;
         public IntPtr OwnedWindow { get; set; }
-        public bool OwnsWindow(IntPtr hwnd, string windowTitle) => OwnedWindow != IntPtr.Zero && hwnd == OwnedWindow;
+        public Exception? OwnsWindowThrows { get; set; }
+        public bool OwnsWindow(IntPtr hwnd, string windowTitle) =>
+            OwnsWindowThrows != null ? throw OwnsWindowThrows : OwnedWindow != IntPtr.Zero && hwnd == OwnedWindow;
         public string? GetWindowRootId(IntPtr hwnd, string windowTitle) => OwnsWindow(hwnd, windowTitle) ? "fake:window" : null;
         public bool AutoRouteStandardFind => false;
         public bool AutoSwapsPageSource => OwnedWindow != IntPtr.Zero;
@@ -443,15 +496,17 @@ public class ElementRoutingTests
             (string?)Record(nameof(FindItemInContainer), containerId, $"fake:item:{name}");
         /// <summary>When set, ElementAtPoint and GetFocusedElement throw it after recording the call.</summary>
         public Exception? WindowQueryThrows { get; set; }
+        /// <summary>When true, ElementAtPoint and GetFocusedElement answer with an id outside this provider's prefix.</summary>
+        public bool ForeignAnswer { get; set; }
         public string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y)
         {
             Record(nameof(ElementAtPoint), $"{hwnd}@{x},{y}");
-            return WindowQueryThrows != null ? throw WindowQueryThrows : $"fake:at:{x},{y}";
+            return WindowQueryThrows != null ? throw WindowQueryThrows : ForeignAnswer ? "42.7" : $"fake:at:{x},{y}";
         }
         public string? GetFocusedElement(IntPtr hwnd, string windowTitle)
         {
             Record(nameof(GetFocusedElement), hwnd.ToString());
-            return WindowQueryThrows != null ? throw WindowQueryThrows : "fake:focused";
+            return WindowQueryThrows != null ? throw WindowQueryThrows : ForeignAnswer ? "42.7" : "fake:focused";
         }
 
         public void BuildPageSourceXml(string rootElementId, XmlDocument doc, XmlElement? parent)

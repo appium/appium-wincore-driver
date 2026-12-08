@@ -13,8 +13,14 @@ namespace WincoreServer.Commands;
 public static class PointCommands
 {
     /// <summary>Result: the UIA element id, and the tree provider's element (or nulls).</summary>
-    public sealed record ElementAtPointResult(string? ElementId, string? ProviderName, string? ProviderElementId);
+    internal sealed record ElementAtPointResult(string? ElementId, string? ProviderName, string? ProviderElementId);
 
+    /// <summary>
+    /// Handles <c>elementAtPoint</c>: reads the screen point (<c>x</c>, <c>y</c>, physical
+    /// pixels), finds the UI Automation element there and, when an attached provider owns
+    /// its top-level window, that provider's element too.
+    /// </summary>
+    /// <exception cref="ArgumentException">A coordinate is missing, not a number, or out of range.</exception>
     public static object? ElementAtPoint(SessionState state, JsonElement? parameters)
     {
         var p = parameters ?? throw new ArgumentException("Parameters required.");
@@ -26,26 +32,23 @@ public static class PointCommands
     }
 
     /// <summary>
-    /// Builds the result for the UIA element found at the point. The top-level window walk
-    /// (<paramref name="windowOf"/>) only serves to ask providers, so it is skipped when
-    /// none is attached.
+    /// Builds the result for the UIA element found at the point. Providers are asked only
+    /// through the UIA element's top-level window (<paramref name="windowOf"/>), so with no
+    /// UIA element, or one that vanished before it could be saved, the result is all nulls.
     /// </summary>
     internal static ElementAtPointResult Resolve(SessionState state, IUIAutomationElement? element,
         int x, int y, Func<IUIAutomationElement, (IntPtr Hwnd, string Title)> windowOf)
     {
-        // Try-save: the element at a point can vanish at once (tooltip, closing popup);
-        // the provider half of the answer is still worth returning.
-        var elementId = element != null ? state.TrySaveElementAndReturnId(element) : null;
-        if (element == null || !state.Providers.HasAttached)
+        // Try-save: the element at a point can vanish at once (tooltip, closing popup).
+        // That is an empty answer, not a failed command.
+        if (element == null || state.TrySaveElementAndReturnId(element) is not { } elementId)
         {
-            return new ElementAtPointResult(elementId, null, null);
+            return new ElementAtPointResult(null, null, null);
         }
 
-        var (hwnd, title) = windowOf(element);
-        var (providerName, providerElementId) = hwnd == IntPtr.Zero
-            ? (null, null)
-            : ResolveProviderElement(state.Providers, hwnd, title, x, y);
-        return new ElementAtPointResult(elementId, providerName, providerElementId);
+        var answer = state.Providers.AskWindowOwner(() => windowOf(element), "ElementAtPoint",
+            (provider, hwnd, title) => provider.ElementAtPoint(hwnd, title, x, y));
+        return new ElementAtPointResult(elementId, answer?.Provider.Name, answer?.ElementId);
     }
 
     /// <summary>
@@ -56,11 +59,16 @@ public static class PointCommands
     /// </summary>
     internal static (string? Name, string? ElementId) ResolveProviderElement(
         ProviderRegistry providers, IntPtr hwnd, string windowTitle, int x, int y) =>
-        providers.AskWindowOwner(hwnd, windowTitle, "ElementAtPoint",
-            provider => provider.ElementAtPoint(hwnd, windowTitle, x, y)) is { } answer
+        providers.AskWindowOwner(() => (hwnd, windowTitle), "ElementAtPoint",
+            (provider, h, t) => provider.ElementAtPoint(h, t, x, y)) is { } answer
             ? (answer.Provider.Name, answer.ElementId)
             : (null, null);
 
+    /// <summary>
+    /// Reads coordinate <paramref name="name"/> from the request: a JSON number, rounded to
+    /// the nearest pixel (half a pixel away from zero).
+    /// </summary>
+    /// <exception cref="ArgumentException">The property is missing, not a number, or outside the 32-bit integer range.</exception>
     internal static int ReadCoordinate(JsonElement parameters, string name)
     {
         if (parameters.ValueKind != JsonValueKind.Object

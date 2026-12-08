@@ -15,11 +15,14 @@ public class TopLevelWindowTests
     private static readonly IntPtr Dialog = new(200);
     private static readonly IntPtr DialogEdit = new(201);
 
-    private readonly FakeElement _desktop = Node("Desktop", IntPtr.Zero);
+    private static readonly IntPtr DesktopWindow = new(10);
+
+    private readonly FakeElement _desktop = Node("Desktop", DesktopWindow);
     private readonly FakeElement _frame = Node("Main frame", Frame);
     private readonly FakeElement _dialog = Node("Save changes?", Dialog);
     private readonly Dictionary<IUIAutomationElement, IUIAutomationElement> _parents = new();
     private readonly IUIAutomation _automation;
+    private readonly UiaFake _automationFake;
     private readonly IUIAutomationTreeWalker _walker;
 
     // Windows' view: the dialog is owned by the frame, not parented to it, so it is its own root.
@@ -37,6 +40,7 @@ public class TopLevelWindowTests
         automationFake.Members["ElementFromHandle"] = a => (IntPtr)a![0]! == Dialog ? _dialog.Element
             : (IntPtr)a[0]! == Frame ? _frame.Element : null;
         _automation = automation;
+        _automationFake = automationFake;
 
         var (walker, walkerFake) = UiaFake.Create<IUIAutomationTreeWalker>();
         walkerFake.Members["GetParentElement"] = a =>
@@ -81,6 +85,16 @@ public class TopLevelWindowTests
     [Fact]
     public void Desktop_HasNoTopLevelWindow() =>
         Assert.Equal((IntPtr.Zero, ""), Of(_desktop));
+
+    [Fact]
+    public void DeepWindowlessChain_ComparesWithTheDesktopOnlyOnce()
+    {
+        var leaf = _frame;
+        for (var i = 0; i < 20; i++) leaf = Child(leaf);
+
+        Assert.Equal((Frame, "Main frame"), Of(leaf));
+        Assert.Equal(1, _automationFake.Calls.Count(c => c == "CompareElements"));
+    }
 
     [Fact]
     public void VanishedElement_HasNoTopLevelWindow()

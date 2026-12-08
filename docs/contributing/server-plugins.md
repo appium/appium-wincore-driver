@@ -52,9 +52,10 @@ provider answer for a window UI Automation only sees as an opaque pane:
 
 - `ElementAtPoint(hwnd, windowTitle, x, y)` backs
   [`windows: elementAtPoint`](../reference/execute-methods.md#windows-elementatpoint).
-  The command always returns the UI Automation element at the point;
-  the provider's element is added as `providerElement`. Coordinates are
-  physical screen pixels.
+  The provider is found through the UI Automation element at the point,
+  and its element is added as `providerElement`. When UI Automation has
+  no element there, or it vanishes at once, the provider is not asked.
+  Coordinates are physical screen pixels.
 - `GetFocusedElement(hwnd, windowTitle)` backs the WebDriver active
   element (`findElementFocused`). A non-null id is returned instead of
   the UI Automation focused element.
@@ -62,9 +63,11 @@ provider answer for a window UI Automation only sees as an opaque pane:
 The server asks only an attached provider whose `OwnsWindow` matches the
 element's top-level window. That is the window's real root, so an owned
 dialog is asked about as itself, not as its owner frame. Return null to
-leave the UI Automation answer in place. If the provider throws, the
-server logs the error and uses the UI Automation answer. A stale element
-or closed window is the exception: the client gets the usual error.
+leave the UI Automation answer in place. Return only ids your provider
+minted: the server logs any other id and ignores it. If `IsAttached`,
+`OwnsWindow` or the method throws, the server logs the error and uses
+the UI Automation answer. A stale element or closed window is the
+exception: the client gets the usual error.
 
 ## Compatibility
 

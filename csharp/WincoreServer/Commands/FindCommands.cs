@@ -163,25 +163,18 @@ public static class FindCommands
         ResolveFocused(state, state.Automation.GetFocusedElement(), e => TopLevelWindow.Of(state, e));
 
     /// <summary>
-    /// The id answered for the UIA focused element. The top-level window walk
-    /// (<paramref name="windowOf"/>) only serves to ask providers, so it is skipped when
-    /// none is attached: the active element is read on nearly every focus check.
+    /// The id answered for the UIA focused element. Providers are asked through its
+    /// top-level window (<paramref name="windowOf"/>, a UIA walk), which runs only when one
+    /// is attached: the active element is read on nearly every focus check.
     /// </summary>
     internal static string ResolveFocused(SessionState state, IUIAutomationElement? focused,
         Func<IUIAutomationElement, (IntPtr Hwnd, string Title)> windowOf)
     {
         if (focused == null) throw new KeyNotFoundException("No element has keyboard focus.");
 
-        if (state.Providers.HasAttached)
-        {
-            var (hwnd, title) = windowOf(focused);
-            if (hwnd != IntPtr.Zero && ResolveProviderFocus(state.Providers, hwnd, title) is { } providerId)
-            {
-                return providerId;
-            }
-        }
-
-        return state.SaveElementAndReturnId(focused);
+        return state.Providers.AskWindowOwner(() => windowOf(focused), "GetFocusedElement",
+                   (provider, hwnd, title) => provider.GetFocusedElement(hwnd, title))?.ElementId
+               ?? state.SaveElementAndReturnId(focused);
     }
 
     /// <summary>
@@ -190,8 +183,8 @@ public static class FindCommands
     /// element is returned instead.
     /// </summary>
     internal static string? ResolveProviderFocus(ProviderRegistry providers, IntPtr hwnd, string windowTitle) =>
-        providers.AskWindowOwner(hwnd, windowTitle, "GetFocusedElement",
-            provider => provider.GetFocusedElement(hwnd, windowTitle))?.ElementId;
+        providers.AskWindowOwner(() => (hwnd, windowTitle), "GetFocusedElement",
+            (provider, h, t) => provider.GetFocusedElement(h, t))?.ElementId;
 
     public static object? SaveRootElementToTable(SessionState state, JsonElement? parameters)
     {

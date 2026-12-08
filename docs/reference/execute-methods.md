@@ -379,7 +379,8 @@ also resolves the point in its own tree. Its element is returned in
 Returns `{ element, providerElement, provider }`. Each element is an
 element reference or `null`. `providerElement` and `provider` are `null`
 when no tree provider owns the window or the provider does not resolve
-points.
+points. All three are `null` when UI Automation finds no element at the
+point.
 
 ```js
 const {element, providerElement} = await driver.executeScript(
