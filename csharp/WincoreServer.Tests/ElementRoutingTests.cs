@@ -464,7 +464,14 @@ public class ElementRoutingTests
         public IReadOnlyList<string> ElementIdPrefixes { get; } = ["fake:"];
         public bool OwnsElementId(string elementId) => elementId.StartsWith("fake:", StringComparison.Ordinal);
         public Exception? IsAttachedThrows { get; set; }
-        public bool IsAttached => IsAttachedThrows != null ? throw IsAttachedThrows : true;
+        public bool IsAttached
+        {
+            get
+            {
+                if (IsAttachedThrows != null) throw IsAttachedThrows;
+                return true;
+            }
+        }
         public IntPtr OwnedWindow { get; set; }
         public Exception? OwnsWindowThrows { get; set; }
         public bool OwnsWindow(IntPtr hwnd, string windowTitle) =>
