@@ -277,6 +277,33 @@ public class ElementRoutingTests
     }
 
     [Fact]
+    public void FocusedElement_ProviderCacheMiss_FallsBackToUia()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.WindowQueryThrows = new KeyNotFoundException("not in the provider's cache");
+
+        Assert.Equal("42.7", FocusIn(_state));
+    }
+
+    [Fact]
+    public void FocusedElement_IsAttachedThrowsKeyNotFound_FallsBackToUia()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.IsAttachedThrows = new KeyNotFoundException("no session");
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, NoWalk));
+    }
+
+    [Fact]
+    public void FocusedElement_EarlierProviderWindowCheckThrowsKeyNotFound_NextOwnerIsStillAsked()
+    {
+        var broken = new FakeTreeProvider { OwnsWindowThrows = new KeyNotFoundException("no such window") };
+        var owner = new FakeTreeProvider { OwnedWindow = new IntPtr(42) };
+
+        Assert.Equal("fake:focused", FocusIn(StateWith(broken, owner)));
+    }
+
+    [Fact]
     public void FocusedElement_EarlierProviderWindowCheckThrows_NextOwnerIsStillAsked()
     {
         var broken = new FakeTreeProvider { OwnsWindowThrows = new InvalidOperationException("bridge disconnected") };

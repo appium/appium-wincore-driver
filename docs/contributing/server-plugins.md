@@ -66,8 +66,14 @@ dialog is asked about as itself, not as its owner frame. Return null to
 leave the UI Automation answer in place. Return only ids your provider
 minted: the server logs any other id and ignores it. If `IsAttached`,
 `OwnsWindow` or the method throws, the server logs the error and uses
-the UI Automation answer. A stale element or closed window is the
-exception: the client gets the usual error.
+the UI Automation answer. A stale UI Automation element or closed window
+is the exception: the client gets the usual error.
+
+Both methods run on the server's single request thread with no
+timeout. A call that blocks, for example on a frozen app or a stalled
+pipe, stalls every other command in the session, including deleting
+it. Clients poll the active element often, so `GetFocusedElement` must
+return promptly: return null rather than wait on a slow runtime.
 
 ## Compatibility
 

@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using Wincore.ServerSdk;
+using WincoreServer.Protocol;
 using WincoreServer.Uia3;
 
 namespace WincoreServer.Plugins;
@@ -110,12 +112,20 @@ public sealed class ProviderRegistry : IDisposable
         {
             return call();
         }
-        catch (Exception ex) when (!UiaErrors.IsGone(ex))
+        catch (Exception ex) when (!IsUiaGone(ex))
         {
             LogFailure(provider.Name, operation, $"{ex.GetType().Name}: {ex.Message}");
             return fallback;
         }
     }
+
+    /// <summary>
+    /// Only a stale UIA element or a closed window passes through a provider call. Any
+    /// other exception, including a plugin's own <see cref="KeyNotFoundException"/> (say,
+    /// a cache miss), is a provider failure and falls back to UI Automation.
+    /// </summary>
+    private static bool IsUiaGone(Exception ex) =>
+        ex is NoSuchWindowException or COMException { HResult: UiaErrors.ElementNotAvailable };
 
     private static void LogFailure(string provider, string operation, string detail) =>
         Console.Error.WriteLine($"[plugins] '{provider}' {operation} failed, using UI Automation instead: {detail}");
