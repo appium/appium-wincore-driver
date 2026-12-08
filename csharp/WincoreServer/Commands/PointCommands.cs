@@ -22,7 +22,9 @@ public static class PointCommands
         var y = ReadCoordinate(p, "y");
 
         var element = state.Automation.ElementFromPoint(new tagPOINT { x = x, y = y });
-        var elementId = element != null ? state.SaveElementAndReturnId(element) : null;
+        // Try-save: the element at a point can vanish at once (tooltip, closing popup);
+        // the provider half of the answer is still worth returning.
+        var elementId = element != null ? state.TrySaveElementAndReturnId(element) : null;
 
         var (hwnd, title) = element != null ? TopLevelWindow.Of(state, element) : (IntPtr.Zero, "");
         var (providerName, providerElementId) = hwnd == IntPtr.Zero
@@ -50,11 +52,17 @@ public static class PointCommands
     {
         if (parameters.ValueKind != JsonValueKind.Object
             || !parameters.TryGetProperty(name, out var prop)
-            || prop.ValueKind != JsonValueKind.Number
-            || !double.IsFinite(prop.GetDouble()))
+            || prop.ValueKind != JsonValueKind.Number)
         {
             throw new ArgumentException($"'{name}' must be a number.");
         }
-        return (int)Math.Round(prop.GetDouble());
+        // Range-check before the cast: an unchecked cast of a huge value would silently
+        // pick a different point.
+        var value = Math.Round(prop.GetDouble());
+        if (!double.IsFinite(value) || value < int.MinValue || value > int.MaxValue)
+        {
+            throw new ArgumentException($"'{name}' must be a screen coordinate within the 32-bit integer range.");
+        }
+        return (int)value;
     }
 }

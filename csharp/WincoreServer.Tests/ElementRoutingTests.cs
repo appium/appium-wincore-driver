@@ -280,6 +280,8 @@ public class ElementRoutingTests
     [Theory]
     [InlineData("""{"y":3}""")]
     [InlineData("""{"x":"10","y":3}""")]
+    [InlineData("""{"x":1e20,"y":3}""")]
+    [InlineData("""{"x":-2147483649,"y":3}""")]
     public void ElementAtPoint_RejectsMissingOrNonNumericCoordinate(string json) =>
         Assert.Throws<ArgumentException>(() => Execute("elementAtPoint", json));
 
