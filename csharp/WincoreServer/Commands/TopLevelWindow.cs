@@ -55,8 +55,13 @@ internal static class TopLevelWindow
         }
     }
 
-    // No managed API returns a window's root: UIA parents owned windows under their owner.
-    private static IntPtr RootWindowOf(IntPtr hwnd) => GetAncestor(hwnd, GA_ROOT);
+    /// <summary>
+    /// The root window of <paramref name="hwnd"/> (<c>GetAncestor(GA_ROOT)</c>): its top-level
+    /// window, following parents but never owners. The server's single import of
+    /// <c>GetAncestor</c>; no managed API answers this, and UIA parents owned windows under
+    /// their owner.
+    /// </summary>
+    internal static IntPtr RootWindowOf(IntPtr hwnd) => GetAncestor(hwnd, GA_ROOT);
 
     private const uint GA_ROOT = 2;
 
