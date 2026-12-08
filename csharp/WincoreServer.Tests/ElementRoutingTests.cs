@@ -195,33 +195,41 @@ public class ElementRoutingTests
         }
     }
 
+    private static PointCommands.ElementAtPointResult PointIn(SessionState state, int x = 1, int y = 2) =>
+        PointCommands.Resolve(state, UiaElement(42, 7).Element, x, y, Window42);
+
+    private static string FocusIn(SessionState state) =>
+        FindCommands.ResolveFocused(state, UiaElement(42, 7).Element, Window42);
+
+    private static SessionState StateWith(params ITreeProvider[] providers)
+    {
+        var state = new SessionState();
+        foreach (var provider in providers) state.Providers.Register(provider);
+        return state;
+    }
+
     [Fact]
     public void ElementAtPoint_OwningProvider_ResolvesItsElement()
     {
         _fake.OwnedWindow = new IntPtr(42);
 
-        var result = PointCommands.ResolveProviderElement(_state.Providers, new IntPtr(42), "Target", 120, 80);
-
-        Assert.Equal(("fake", "fake:at:120,80"), result);
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", "fake", "fake:at:120,80"), PointIn(_state, 120, 80));
         Assert.Equal(["ElementAtPoint:42@120,80"], _fake.Calls);
     }
 
     [Fact]
     public void ElementAtPoint_WindowNotOwned_SkipsProviders()
     {
-        var result = PointCommands.ResolveProviderElement(_state.Providers, new IntPtr(42), "Other", 1, 2);
-
-        Assert.Equal((null, null), result);
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), PointIn(_state));
         Assert.Empty(_fake.Calls);
     }
 
     [Fact]
     public void ElementAtPoint_NotOverridden_SdkDefaultContributesNothing()
     {
-        var providers = new ProviderRegistry();
-        providers.Register(new MinimalTreeProvider { OwnedWindow = new IntPtr(42) });
+        var state = StateWith(new MinimalTreeProvider { OwnedWindow = new IntPtr(42) });
 
-        Assert.Equal((null, null), PointCommands.ResolveProviderElement(providers, new IntPtr(42), "Target", 1, 2));
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), PointIn(state));
     }
 
     [Fact]
@@ -229,7 +237,7 @@ public class ElementRoutingTests
     {
         _fake.OwnedWindow = new IntPtr(42);
 
-        Assert.Equal("fake:focused", FindCommands.ResolveProviderFocus(_state.Providers, new IntPtr(42), "Target"));
+        Assert.Equal("fake:focused", FocusIn(_state));
         Assert.Equal(["GetFocusedElement:42"], _fake.Calls);
     }
 
@@ -239,9 +247,7 @@ public class ElementRoutingTests
         _fake.OwnedWindow = new IntPtr(42);
         _fake.WindowQueryThrows = new InvalidOperationException("bridge disconnected");
 
-        var result = PointCommands.ResolveProviderElement(_state.Providers, new IntPtr(42), "Target", 1, 2);
-
-        Assert.Equal((null, null), result);
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), PointIn(_state));
         Assert.Equal(["ElementAtPoint:42@1,2"], _fake.Calls);
     }
 
@@ -251,24 +257,43 @@ public class ElementRoutingTests
         _fake.OwnedWindow = new IntPtr(42);
         _fake.WindowQueryThrows = new InvalidOperationException("bridge disconnected");
 
-        Assert.Null(FindCommands.ResolveProviderFocus(_state.Providers, new IntPtr(42), "Target"));
+        Assert.Equal("42.7", FocusIn(_state));
         Assert.Equal(["GetFocusedElement:42"], _fake.Calls);
     }
 
     [Fact]
     public void FocusedElement_WindowNotOwned_FallsBackToUia()
     {
-        Assert.Null(FindCommands.ResolveProviderFocus(_state.Providers, new IntPtr(42), "Other"));
+        Assert.Equal("42.7", FocusIn(_state));
         Assert.Empty(_fake.Calls);
     }
 
     [Fact]
     public void FocusedElement_NotOverridden_SdkDefaultFallsBackToUia()
     {
-        var providers = new ProviderRegistry();
-        providers.Register(new MinimalTreeProvider { OwnedWindow = new IntPtr(42) });
+        var state = StateWith(new MinimalTreeProvider { OwnedWindow = new IntPtr(42) });
 
-        Assert.Null(FindCommands.ResolveProviderFocus(providers, new IntPtr(42), "Target"));
+        Assert.Equal("42.7", FocusIn(state));
+    }
+
+    [Fact]
+    public void FocusedElement_EarlierProviderWindowCheckThrows_NextOwnerIsStillAsked()
+    {
+        var broken = new FakeTreeProvider { OwnsWindowThrows = new InvalidOperationException("bridge disconnected") };
+        var owner = new FakeTreeProvider { OwnedWindow = new IntPtr(42) };
+
+        Assert.Equal("fake:focused", FocusIn(StateWith(broken, owner)));
+        Assert.Equal(["GetFocusedElement:42"], owner.Calls);
+    }
+
+    [Fact]
+    public void FocusedElement_FirstOwnerAnswersNull_LaterOwnersAreNotAsked()
+    {
+        var first = new MinimalTreeProvider { OwnedWindow = new IntPtr(42) };
+        var second = new FakeTreeProvider { OwnedWindow = new IntPtr(42) };
+
+        Assert.Equal("42.7", FocusIn(StateWith(first, second)));
+        Assert.Empty(second.Calls);
     }
 
     [Theory]
@@ -293,8 +318,7 @@ public class ElementRoutingTests
         _fake.OwnedWindow = new IntPtr(42);
         _fake.WindowQueryThrows = FakeElement.ElementNotAvailable();
 
-        Assert.Throws<System.Runtime.InteropServices.COMException>(
-            () => PointCommands.ResolveProviderElement(_state.Providers, new IntPtr(42), "Target", 1, 2));
+        Assert.Throws<System.Runtime.InteropServices.COMException>(() => PointIn(_state));
     }
 
     private static FakeElement UiaElement(params int[] runtimeId)

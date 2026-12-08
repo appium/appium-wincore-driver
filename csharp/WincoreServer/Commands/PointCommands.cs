@@ -1,5 +1,4 @@
 using System.Text.Json;
-using WincoreServer.Plugins;
 using WincoreServer.State;
 using WincoreServer.Uia3;
 
@@ -50,19 +49,6 @@ public static class PointCommands
             (provider, hwnd, title) => provider.ElementAtPoint(hwnd, title, x, y));
         return new ElementAtPointResult(elementId, answer?.Provider.Name, answer?.ElementId);
     }
-
-    /// <summary>
-    /// The element the attached provider owning <paramref name="hwnd"/> resolves at the
-    /// point, if any. A provider that has not implemented
-    /// <see cref="Wincore.ServerSdk.ITreeProvider.ElementAtPoint"/> yet returns null; one
-    /// that fails is logged and contributes nothing, so the UIA element is still returned.
-    /// </summary>
-    internal static (string? Name, string? ElementId) ResolveProviderElement(
-        ProviderRegistry providers, IntPtr hwnd, string windowTitle, int x, int y) =>
-        providers.AskWindowOwner(() => (hwnd, windowTitle), "ElementAtPoint",
-            (provider, h, t) => provider.ElementAtPoint(h, t, x, y)) is { } answer
-            ? (answer.Provider.Name, answer.ElementId)
-            : (null, null);
 
     /// <summary>
     /// Reads coordinate <paramref name="name"/> from the request: a JSON number, rounded to

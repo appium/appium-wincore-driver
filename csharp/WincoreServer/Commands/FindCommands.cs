@@ -1,5 +1,4 @@
 using System.Text.Json;
-using WincoreServer.Plugins;
 using WincoreServer.Server;
 using WincoreServer.State;
 using WincoreServer.Uia3;
@@ -176,15 +175,6 @@ public static class FindCommands
                    (provider, hwnd, title) => provider.GetFocusedElement(hwnd, title))?.ElementId
                ?? state.SaveElementAndReturnId(focused);
     }
-
-    /// <summary>
-    /// The focused element of the attached provider owning <paramref name="hwnd"/>, if any.
-    /// A provider that fails is logged and treated as having no answer, so the UIA focused
-    /// element is returned instead.
-    /// </summary>
-    internal static string? ResolveProviderFocus(ProviderRegistry providers, IntPtr hwnd, string windowTitle) =>
-        providers.AskWindowOwner(() => (hwnd, windowTitle), "GetFocusedElement",
-            (provider, h, t) => provider.GetFocusedElement(h, t))?.ElementId;
 
     public static object? SaveRootElementToTable(SessionState state, JsonElement? parameters)
     {
