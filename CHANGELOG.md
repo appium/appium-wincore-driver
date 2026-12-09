@@ -1,3 +1,9 @@
+## [6.2.0](https://github.com/appium/appium-wincore-driver/compare/v6.1.1...v6.2.0) (2026-12-09)
+
+### Features
+
+* add windows: elementAtPoint and route the active element to tree providers ([#181](https://github.com/appium/appium-wincore-driver/issues/181)) ([92c9ddd](https://github.com/appium/appium-wincore-driver/commit/92c9dddf1ddefbaab64324b10129ec2ababf1d07))
+
 ## [6.1.1](https://github.com/appium/appium-wincore-driver/compare/v6.1.0...v6.1.1) (2026-12-03)
 
 ### Bug Fixes
