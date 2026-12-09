@@ -141,6 +141,10 @@ export class WincoreServerClient {
 
         this.pendingRequests.delete(response.id);
 
+        if (response.warning) {
+          this.log.warn(response.warning);
+        }
+
         if (this.recordingStream) {
           this.recordingStream.write(
             JSON.stringify({
@@ -148,6 +152,7 @@ export class WincoreServerClient {
               direction: 'response',
               id: response.id,
               result: response.result,
+              warning: response.warning,
               error: response.error,
               duration_ms: response.duration_ms,
             }) + '\n',

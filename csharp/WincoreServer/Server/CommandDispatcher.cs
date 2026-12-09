@@ -26,12 +26,9 @@ public class CommandDispatcher
             ["dispose"] = SessionCommands.Dispose,
 
             // Find
-            ["findElement"] = FindCommands.FindElement,
-            ["findElements"] = FindCommands.FindElements,
             ["findElementFocused"] = FindCommands.FindElementFocused,
             ["saveRootElementToTable"] = FindCommands.SaveRootElementToTable,
             ["lookupElement"] = FindCommands.LookupElement,
-            ["evaluateXPath"] = XPathCommands.EvaluateXPath,
             // UIA element at a screen point, plus the owning tree provider's element there.
             ["elementAtPoint"] = PointCommands.ElementAtPoint,
 
@@ -74,6 +71,9 @@ public class CommandDispatcher
             ["debug:inspectElementTable"] = DiagnosticCommands.InspectElementTable,
         };
 
+        AddSearch("findElement", FindCommands.FindElement, FindCommands.ContextElementIdKey);
+        AddSearch("findElements", FindCommands.FindElements, FindCommands.ContextElementIdKey);
+        AddSearch("evaluateXPath", XPathCommands.EvaluateXPath, FindCommands.ContextElementIdKey);
         AddElementRoutes();
 
         if (plugins != null)
@@ -153,6 +153,15 @@ public class CommandDispatcher
     }
 
     private readonly Dictionary<string, bool> _elementRoutes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _searchContextKeys = new(StringComparer.OrdinalIgnoreCase);
+
+    internal IReadOnlyDictionary<string, string> SearchContextKeys => _searchContextKeys;
+
+    private void AddSearch(string method, Func<SessionState, JsonElement?, object?> handler, string contextKey)
+    {
+        _handlers.Add(method, handler);
+        _searchContextKeys.Add(method, contextKey);
+    }
 
     /// <summary>Element-scoped methods → whether a tree provider can serve them.</summary>
     internal IReadOnlyDictionary<string, bool> ElementRoutes => _elementRoutes;

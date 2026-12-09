@@ -22,6 +22,8 @@ public delegate object? ProviderElementHandler(ITreeProvider provider, string el
 /// </summary>
 public static class ElementRoute
 {
+    internal const string ElementIdKey = "elementId";
+
     public static Func<SessionState, JsonElement?, object?> Create(
         string method, UiaElementHandler uia, ProviderElementHandler? provider)
     {
@@ -50,7 +52,7 @@ public static class ElementRoute
         // TryGetProperty, not GetProperty: a missing key would otherwise surface as a
         // KeyNotFoundException, which the server reports as ElementNotFound.
         if (parameters.ValueKind != JsonValueKind.Object
-            || !parameters.TryGetProperty("elementId", out var idProp)
+            || !parameters.TryGetProperty(ElementIdKey, out var idProp)
             || idProp.ValueKind != JsonValueKind.String
             || string.IsNullOrEmpty(idProp.GetString()))
         {
