@@ -10,7 +10,10 @@ source types: `pointer` (mouse only; touch/pen not supported), `key`,
 
 Windows can discard mouse and keyboard input from a process running at a lower
 integrity level than the target. The window may still be visible in page source.
-WinCore warns when the attached window belongs to a higher-integrity process.
+When WinCore attaches to a window owned by a higher-integrity process, it writes
+a warning to the Appium server log at `warn` level. If a click, keystroke, or
+W3C action returns successfully but has no effect, check the server log entry
+from when the window was attached.
 With UIAccess, the warning applies to High and System targets above the
 server's own integrity level. If Windows denies the integrity query, a server
 running below High reports that the target may be elevated or owned by
