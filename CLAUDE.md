@@ -43,9 +43,11 @@ prefix the provider declares. Element-scoped commands are routed centrally: each
 in `CommandDispatcher.AddElementRoutes` with a UIA handler (receives the resolved element) and
 a provider handler (`ElementRoute`, `Server/ElementRoute.cs`); handlers never check ids
 themselves. A null provider handler marks a command UIA-only (window operations, session
-root). New `ITreeProvider` capabilities get a default "not supported" body so older plugins
-keep loading. Find / XPath / page source route by window too (`TryResolveWindow(hwnd)`) and
-stay bespoke in their handlers. Loader + registry live in `csharp/WincoreServer/Plugins/`.
+root). New `ITreeProvider` capabilities get a default body so older plugins keep loading:
+"not supported", or null where the command can fall back to UIA (`ElementAtPoint`,
+`GetFocusedElement`, asked via `ProviderRegistry.AskWindowOwner`, which also turns a
+provider failure into that fallback). Find / XPath / page source route by window too
+(`TryResolveWindow(hwnd)`) and stay bespoke in their handlers. Loader + registry live in `csharp/WincoreServer/Plugins/`.
 
 The core server ships **no** built-in providers, and the driver must stay plugin-agnostic:
 no code, comments, or docs here reference a specific plugin. Anything a plugin needs goes

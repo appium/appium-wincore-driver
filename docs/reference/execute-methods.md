@@ -16,6 +16,20 @@ const btn = await driver.$('~myButton');
 await driver.executeScript('windows: invoke', [btn]);
 ```
 
+## windows: getPageSource
+
+Return the XML for a native element and its descendants. Pass an element reference
+or an object with its `elementId`. The session stays on its current window. UI
+Automation coordinates in the subtree are relative to that window, as in
+`getPageSource()`. For a tree-provider element, its provider renders the subtree.
+
+```js
+const pane = await driver.$('~SettingsPane');
+const xml = await driver.executeScript('windows: getPageSource', [pane]);
+```
+
+Calling the command with an empty argument list returns the usual full page source.
+
 ## windows: click
 
 Simulates a mouse click at a screen coordinate or on a UI element.
@@ -348,6 +362,31 @@ if (secondary) {
 
 Returns the primary display's DPI scaling factor as a number, e.g. `1.5`
 for 150% scaling. No arguments.
+
+### windows: elementAtPoint
+
+Returns the element under a screen point. The `element` field is the UI
+Automation element at that point, the same element the page source
+shows. If a tree provider owns the top-level window under the point, it
+also resolves the point in its own tree. Its element is returned in
+`providerElement`, with the provider's name in `provider`.
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `x` | number | yes | Screen x in physical pixels |
+| `y` | number | yes | Screen y in physical pixels |
+
+Returns `{ element, providerElement, provider }`. Each element is an
+element reference or `null`. `providerElement` and `provider` are `null`
+when no tree provider owns the window or the provider does not resolve
+points. All three are `null` when UI Automation finds no element at the
+point.
+
+```js
+const {element, providerElement} = await driver.executeScript(
+  'windows: elementAtPoint', [{x: 640, y: 360}]
+);
+```
 
 ### windows: getNativeChildren
 

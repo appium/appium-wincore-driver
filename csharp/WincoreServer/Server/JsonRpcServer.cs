@@ -243,8 +243,7 @@ public class JsonRpcServer
     /// element, unknown element id, closed window). Best-effort steps swallow other failures
     /// but must let these through, so the caller sees the usual stale / no-such-window error.
     /// </summary>
-    internal static bool IsGone(Exception ex) => ToErrorCode(ex, () => false) is
-        ErrorCodes.ElementNotFound or ErrorCodes.ElementNotAvailable or ErrorCodes.NoSuchWindow;
+    internal static bool IsGone(Exception ex) => UiaErrors.IsGone(ex);
 
     /// <summary>
     /// True when the session's root window no longer exists. <see cref="SessionState.GetLiveRoot"/>

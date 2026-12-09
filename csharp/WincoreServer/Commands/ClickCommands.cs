@@ -253,7 +253,7 @@ public static class ClickCommands
         /// </summary>
         private static void RestoreIfMinimized(IntPtr hwnd)
         {
-            var root = GetAncestor(hwnd, GA_ROOT);
+            var root = TopLevelWindow.RootWindowOf(hwnd);
             if (root == IntPtr.Zero || !IsIconic(root)) return;
 
             // ShowWindowAsync posts the request and returns: a hung target UI thread cannot
@@ -289,11 +289,7 @@ public static class ClickCommands
             return new Rect(r.left, r.top, r.right - r.left, r.bottom - r.top);
         }
 
-        private const uint GA_ROOT = 2;
         private const int SW_RESTORE = 9;
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
 
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]

@@ -48,6 +48,95 @@ public class UiaInteropTests
         ["IUIAutomation"] = ("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee", new string[] { "CompareElements", "CompareRuntimeIds", "GetRootElement", "ElementFromHandle", "ElementFromPoint", "GetFocusedElement", "GetRootElementBuildCache", "ElementFromHandleBuildCache", "ElementFromPointBuildCache", "GetFocusedElementBuildCache", "CreateTreeWalker", "get_ControlViewWalker", "get_ContentViewWalker", "get_RawViewWalker", "get_RawViewCondition", "get_ControlViewCondition", "get_ContentViewCondition", "CreateCacheRequest", "CreateTrueCondition", "CreateFalseCondition", "CreatePropertyCondition", "CreatePropertyConditionEx", "CreateAndCondition", "CreateAndConditionFromArray", "CreateAndConditionFromNativeArray", "CreateOrCondition", "CreateOrConditionFromArray", "CreateOrConditionFromNativeArray", "CreateNotCondition", "AddAutomationEventHandler", "RemoveAutomationEventHandler", "AddPropertyChangedEventHandlerNativeArray", "AddPropertyChangedEventHandler", "RemovePropertyChangedEventHandler", "AddStructureChangedEventHandler", "RemoveStructureChangedEventHandler", "AddFocusChangedEventHandler", "RemoveFocusChangedEventHandler", "RemoveAllEventHandlers", "IntNativeArrayToSafeArray", "IntSafeArrayToNativeArray", "RectToVariant", "VariantToRect", "SafeArrayToRectNativeArray", "CreateProxyFactoryEntry", "get_ProxyFactoryMapping", "GetPropertyProgrammaticName", "GetPatternProgrammaticName", "PollForPotentialSupportedPatterns", "PollForPotentialSupportedProperties", "CheckNotSupported", "get_ReservedNotSupportedValue", "get_ReservedMixedAttributeValue", "ElementFromIAccessible", "ElementFromIAccessibleBuildCache" }),
     };
 
+    private static readonly Dictionary<string, int> PropertyIds = new()
+    {
+        ["RuntimeIdPropertyId"] = 30000,
+        ["BoundingRectanglePropertyId"] = 30001,
+        ["ProcessIdPropertyId"] = 30002,
+        ["ControlTypePropertyId"] = 30003,
+        ["LocalizedControlTypePropertyId"] = 30004,
+        ["NamePropertyId"] = 30005,
+        ["AcceleratorKeyPropertyId"] = 30006,
+        ["AccessKeyPropertyId"] = 30007,
+        ["HasKeyboardFocusPropertyId"] = 30008,
+        ["IsKeyboardFocusablePropertyId"] = 30009,
+        ["IsEnabledPropertyId"] = 30010,
+        ["AutomationIdPropertyId"] = 30011,
+        ["ClassNamePropertyId"] = 30012,
+        ["HelpTextPropertyId"] = 30013,
+        ["ClickablePointPropertyId"] = 30014,
+        ["CulturePropertyId"] = 30015,
+        ["IsControlElementPropertyId"] = 30016,
+        ["IsContentElementPropertyId"] = 30017,
+        ["LabeledByPropertyId"] = 30018,
+        ["IsPasswordPropertyId"] = 30019,
+        ["NativeWindowHandlePropertyId"] = 30020,
+        ["ItemTypePropertyId"] = 30021,
+        ["IsOffscreenPropertyId"] = 30022,
+        ["OrientationPropertyId"] = 30023,
+        ["FrameworkIdPropertyId"] = 30024,
+        ["IsRequiredForFormPropertyId"] = 30025,
+        ["ItemStatusPropertyId"] = 30026,
+        ["IsDockPatternAvailablePropertyId"] = 30027,
+        ["IsExpandCollapsePatternAvailablePropertyId"] = 30028,
+        ["IsGridItemPatternAvailablePropertyId"] = 30029,
+        ["IsGridPatternAvailablePropertyId"] = 30030,
+        ["IsInvokePatternAvailablePropertyId"] = 30031,
+        ["IsMultipleViewPatternAvailablePropertyId"] = 30032,
+        ["IsRangeValuePatternAvailablePropertyId"] = 30033,
+        ["IsScrollPatternAvailablePropertyId"] = 30034,
+        ["IsScrollItemPatternAvailablePropertyId"] = 30035,
+        ["IsSelectionItemPatternAvailablePropertyId"] = 30036,
+        ["IsSelectionPatternAvailablePropertyId"] = 30037,
+        ["IsTablePatternAvailablePropertyId"] = 30038,
+        ["IsTableItemPatternAvailablePropertyId"] = 30039,
+        ["IsTextPatternAvailablePropertyId"] = 30040,
+        ["IsTogglePatternAvailablePropertyId"] = 30041,
+        ["IsTransformPatternAvailablePropertyId"] = 30042,
+        ["IsValuePatternAvailablePropertyId"] = 30043,
+        ["IsWindowPatternAvailablePropertyId"] = 30044,
+        ["ValueValuePropertyId"] = 30045,
+        ["ValueIsReadOnlyPropertyId"] = 30046,
+        ["ExpandCollapseStatePropertyId"] = 30070,
+        ["SelectionItemIsSelectedPropertyId"] = 30079,
+        ["IsLegacyIAccessiblePatternAvailablePropertyId"] = 30090,
+        ["LegacyIAccessibleNamePropertyId"] = 30092,
+        ["LegacyIAccessibleValuePropertyId"] = 30093,
+        ["LegacyIAccessibleDescriptionPropertyId"] = 30094,
+        ["LegacyIAccessibleRolePropertyId"] = 30095,
+        ["LegacyIAccessibleStatePropertyId"] = 30096,
+        ["LegacyIAccessibleDefaultActionPropertyId"] = 30100,
+        ["ProviderDescriptionPropertyId"] = 30107,
+        ["IsItemContainerPatternAvailablePropertyId"] = 30108,
+        ["IsVirtualizedItemPatternAvailablePropertyId"] = 30109,
+        ["IsSynchronizedInputPatternAvailablePropertyId"] = 30110,
+        ["PositionInSetPropertyId"] = 30152,
+        ["SizeOfSetPropertyId"] = 30153,
+        ["HeadingLevelPropertyId"] = 30173,
+        ["IsDialogPropertyId"] = 30174,
+    };
+
+    public static IEnumerable<object[]> DeclaredPropertyIds() =>
+        typeof(UIA).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(int) && f.Name.EndsWith("PropertyId", StringComparison.Ordinal))
+            .Select(f => new object[] { f.Name });
+
+    [Fact]
+    public void EveryPropertyIdConstant_IsCoveredByHeaderData()
+    {
+        var missing = DeclaredPropertyIds().Select(o => (string)o[0]).Where(n => !PropertyIds.ContainsKey(n)).ToList();
+        Assert.Empty(missing);
+    }
+
+    [Theory]
+    [MemberData(nameof(DeclaredPropertyIds))]
+    public void PropertyId_MatchesHeader(string name)
+    {
+        var field = typeof(UIA).GetField(name, BindingFlags.Public | BindingFlags.Static);
+        Assert.NotNull(field);
+        Assert.Equal(PropertyIds[name], (int)field!.GetRawConstantValue()!);
+    }
+
     public static IEnumerable<object[]> Interfaces() =>
         typeof(IUIAutomation).Assembly.GetTypes()
             .Where(t => t.IsInterface && t.Namespace == typeof(IUIAutomation).Namespace

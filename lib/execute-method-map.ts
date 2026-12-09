@@ -9,6 +9,7 @@ import type {AppiumWincoreDriver} from './driver.js';
  * in `lib/commands/extension.ts` for backwards compatibility.
  */
 export const executeMethodMap: ExecuteMethodMap<AppiumWincoreDriver> = {
+  'windows: getPageSource': {command: 'emGetPageSource', params: {optional: ['elementId']}},
   'windows: cacheRequest': {
     command: 'emCacheRequest',
     params: {optional: ['treeScope', 'treeFilter', 'automationElementMode']},
@@ -96,6 +97,7 @@ export const executeMethodMap: ExecuteMethodMap<AppiumWincoreDriver> = {
   'windows: getWindowElement': {command: 'getWindowElement'},
   'windows: getMonitors': {command: 'windowsGetMonitors'},
   'windows: getDpiScale': {command: 'emGetDpiScale'},
+  'windows: elementAtPoint': {command: 'emElementAtPoint', params: {required: ['x', 'y']}},
   'windows: switchToWindowByTitle': {
     command: 'emSwitchToWindowByTitle',
     params: {optional: ['title', 'exact']},

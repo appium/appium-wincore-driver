@@ -1,3 +1,21 @@
+## [6.2.0](https://github.com/appium/appium-wincore-driver/compare/v6.1.1...v6.2.0) (2026-12-09)
+
+### Features
+
+* add windows: elementAtPoint and route the active element to tree providers ([#181](https://github.com/appium/appium-wincore-driver/issues/181)) ([92c9ddd](https://github.com/appium/appium-wincore-driver/commit/92c9dddf1ddefbaab64324b10129ec2ababf1d07))
+
+## [6.1.1](https://github.com/appium/appium-wincore-driver/compare/v6.1.0...v6.1.1) (2026-12-03)
+
+### Bug Fixes
+
+* correct PositionInSet and SizeOfSet UIA property IDs ([#170](https://github.com/appium/appium-wincore-driver/issues/170)) ([657fe69](https://github.com/appium/appium-wincore-driver/commit/657fe6962f7ce94606cbe6970d9940868ed787c0))
+
+## [6.1.0](https://github.com/appium/appium-wincore-driver/compare/v6.0.0...v6.1.0) (2026-12-03)
+
+### Features
+
+* return Windows page source scoped to an element ([#175](https://github.com/appium/appium-wincore-driver/issues/175)) ([c152cde](https://github.com/appium/appium-wincore-driver/commit/c152cde2e36928ffced04ce77e39b7b313d14687))
+
 ## [6.0.0](https://github.com/appium/appium-wincore-driver/compare/v5.0.1...v6.0.0) (2026-12-01)
 
 ### ⚠ BREAKING CHANGES

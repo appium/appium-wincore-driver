@@ -8,7 +8,7 @@ import type {Element} from '@appium/types';
  * implementations (in `extension.ts` / `native.ts`) already expect.
  * Behavior is not duplicated here - each wrapper just bridges args and delegates.
  */
-import {W3C_ELEMENT_KEY} from 'appium/driver.js';
+import {errors, W3C_ELEMENT_KEY} from 'appium/driver.js';
 
 import type {ClickType} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
@@ -51,6 +51,17 @@ import {executeGetNativeChildren} from './native.js';
 
 function toElement(elementId: string): Element {
   return {[W3C_ELEMENT_KEY]: elementId} as Element;
+}
+
+/** Returns the requested native element's XML subtree, or the current page source when omitted. */
+export async function emGetPageSource(this: AppiumWincoreDriver, elementId?: string): Promise<string> {
+  if (elementId === undefined) {
+    return await this.getPageSource();
+  }
+  if (this.isIEContext()) {
+    throw new errors.NotImplementedError('Element-scoped page source requires the native Windows context');
+  }
+  return (await this.sendCommand('getPageSource', {elementId})) as string;
 }
 
 // --- Element-only wrappers ---
@@ -517,4 +528,48 @@ export async function emStopRecordingScreen(
  */
 export async function emGetDpiScale(this: AppiumWincoreDriver): Promise<number> {
   return executeGetDpiScale.call(this);
+}
+
+/** Server result of `elementAtPoint`. */
+interface ElementAtPointResult {
+  elementId: string | null;
+  providerName: string | null;
+  providerElementId: string | null;
+}
+
+/** Result of `windows: elementAtPoint`. */
+export interface ElementAtPoint {
+  /** The UI Automation element at the point, as in the ordinary page source. */
+  element: Element | null;
+  /** The element an attached tree provider resolves at the point, when it owns the window there. */
+  providerElement: Element | null;
+  /** Name of the tree provider that resolved {@link ElementAtPoint.providerElement}. */
+  provider: string | null;
+}
+
+/**
+ * Resolves the element under a screen point: the UI Automation element, and, when an
+ * attached tree provider owns the top-level window under the point, that provider's element.
+ * @param x - Screen x in physical pixels.
+ * @param y - Screen y in physical pixels.
+ * @returns Both elements (either may be null) and the provider's name.
+ */
+export async function emElementAtPoint(this: AppiumWincoreDriver, x: number, y: number): Promise<ElementAtPoint> {
+  if (this.isIEContext()) {
+    throw new errors.NotImplementedError('windows: elementAtPoint requires the native Windows context');
+  }
+  for (const [name, value] of [
+    ['x', x],
+    ['y', y],
+  ] as const) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new errors.InvalidArgumentError(`'${name}' must be a finite number`);
+    }
+  }
+  const result = (await this.sendCommand('elementAtPoint', {x, y})) as ElementAtPointResult;
+  return {
+    element: result.elementId ? toElement(result.elementId) : null,
+    providerElement: result.providerElementId ? toElement(result.providerElementId) : null,
+    provider: result.providerElementId ? result.providerName : null,
+  };
 }

@@ -49,6 +49,11 @@ The following application types are **not** supported out of the box:
 Support for such applications can be added with [server plugins](./contributing/server-plugins.md),
 which provide element trees from outside of UIA.
 
+When a plugin provides the tree for a window, the WebDriver active element (`/element/active`) in
+that window can be an element of the plugin's tree rather than the UIA element that has focus, if
+the plugin supports it. [`windows: elementAtPoint`](./reference/execute-methods.md#windows-elementatpoint)
+returns both views of a point.
+
 ## Technologies Used
 
 The WinCore driver uses the [W3C WebDriver protocol](https://www.w3.org/TR/webdriver/) for session

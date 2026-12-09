@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using WincoreServer.Protocol;
 
 namespace WincoreServer.Uia3;
 
@@ -31,6 +32,16 @@ internal static class UiaErrors
         or NotImplementedException
         or NotSupportedException
         or InvalidCastException;
+
+    /// <summary>
+    /// True when <paramref name="ex"/> reports an element or window as gone: a stale UIA
+    /// element (UIA_E_ELEMENTNOTAVAILABLE), an unknown element id, or a closed window.
+    /// Best-effort steps swallow other failures but must let these through, so the client
+    /// sees the usual stale element / no such window error.
+    /// </summary>
+    public static bool IsGone(Exception ex) => ex is NoSuchWindowException
+        or KeyNotFoundException
+        or COMException { HResult: ElementNotAvailable };
 
     /// <summary>
     /// True only when UIA reports the element as gone (UIA_E_ELEMENTNOTAVAILABLE). Verified
