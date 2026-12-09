@@ -2023,9 +2023,43 @@ is UIA-only — window operations and the session root, for example.</p>
 and can return entries a container has not created yet. When a provider
 does not implement it, or returns null, the driver searches the container's
 current descendants instead.</p>
+<p><code>ElementAtPoint</code> and <code>GetFocusedElement</code> are optional too. They let a
+provider answer for a window UI Automation only sees as an opaque pane:</p>
+<ul>
+<li><code>ElementAtPoint(hwnd, windowTitle, x, y)</code> backs
+  <a href="../../reference/execute-methods/#windows-elementatpoint"><code>windows: elementAtPoint</code></a>.
+  The provider is found through the UI Automation element at the point,
+  and its element is added as <code>providerElement</code>. When UI Automation has
+  no element there, or it vanishes at once, the provider is not asked.
+  Coordinates are physical screen pixels.</li>
+<li><code>GetFocusedElement(hwnd, windowTitle)</code> backs the WebDriver active
+  element (<code>findElementFocused</code>). A non-null id is returned instead of
+  the UI Automation focused element.</li>
+</ul>
+<p>The server asks only an attached provider whose <code>OwnsWindow</code> matches the
+element's top-level window. That is the window's real root, so an owned
+dialog is asked about as itself, not as its owner frame. Return null to
+leave the UI Automation answer in place. Return only ids your provider
+minted: the server logs any other id and ignores it. If <code>IsAttached</code>,
+<code>OwnsWindow</code> or the method throws, the server logs the error and uses
+the UI Automation answer. A stale UI Automation element or closed window
+is the exception: the client gets the usual error.</p>
+<p>Both methods run on the server's single request thread with no
+timeout. A call that blocks, for example on a frozen app or a stalled
+pipe, stalls every other command in the session, including deleting
+it. Clients poll the active element often, so <code>GetFocusedElement</code> must
+return promptly: return null rather than wait on a slow runtime.</p>
 <h2 id="compatibility">Compatibility<a class="headerlink" href="#compatibility" title="Permanent link">&para;</a></h2>
-<p>New <code>ITreeProvider</code> capabilities get a default "not supported"
-implementation, so plugins built against an older SDK keep loading.</p>
+<p>New <code>ITreeProvider</code> capabilities get a default implementation, so
+plugins built against an older SDK keep loading. Most throw "not
+supported"; <code>ElementAtPoint</code> and <code>GetFocusedElement</code> return null, which
+means "no answer" and keeps the UI Automation result.</p>
+<p>The reverse does not hold. A plugin built against SDK 1.4.0 that
+overrides <code>ElementAtPoint</code> or <code>GetFocusedElement</code> needs a server that
+ships SDK 1.4.0 or later. The loader checks only the major version, so
+on an older server the plugin either fails to bind the newer SDK
+assembly or loads with its overrides never called. The only sign is a
+generic load-failure line in the server log.</p>
 
 
 
@@ -2046,7 +2080,7 @@ implementation, so plugins built against an older SDK keep loading.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="November 16, 2026 15:12:03 UTC"><span class="timeago" datetime="2026-11-16T15:12:03+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="November 16, 2026 15:12:03 UTC">2026-11-16</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="December 9, 2026 01:00:39 UTC"><span class="timeago" datetime="2026-12-09T01:00:39+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 9, 2026 01:00:39 UTC">2026-12-09</span>
   </span>
 
     
