@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Xml;
 using Wincore.ServerSdk;
+using WincoreServer.Commands;
+using WincoreServer.Plugins;
 using WincoreServer.Server;
 using WincoreServer.State;
 using WincoreServer.Uia3;
@@ -193,9 +195,310 @@ public class ElementRoutingTests
         }
     }
 
+    private static PointCommands.ElementAtPointResult PointIn(SessionState state, int x = 1, int y = 2) =>
+        PointCommands.Resolve(state, UiaElement(42, 7).Element, x, y, Window42);
+
+    private static string FocusIn(SessionState state) =>
+        FindCommands.ResolveFocused(state, UiaElement(42, 7).Element, Window42);
+
+    private static SessionState StateWith(params ITreeProvider[] providers)
+    {
+        var state = new SessionState();
+        foreach (var provider in providers) state.Providers.Register(provider);
+        return state;
+    }
+
+    [Fact]
+    public void ElementAtPoint_OwningProvider_ResolvesItsElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", "fake", "fake:at:120,80"), PointIn(_state, 120, 80));
+        Assert.Equal(["ElementAtPoint:42@120,80"], _fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_WindowNotOwned_SkipsProviders()
+    {
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), PointIn(_state));
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_NotOverridden_SdkDefaultContributesNothing()
+    {
+        var state = StateWith(new MinimalTreeProvider { OwnedWindow = new IntPtr(42) });
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), PointIn(state));
+    }
+
+    [Fact]
+    public void FocusedElement_OwningProvider_AnswersWithItsElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        Assert.Equal("fake:focused", FocusIn(_state));
+        Assert.Equal(["GetFocusedElement:42"], _fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_ProviderFails_ContributesNothing()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.WindowQueryThrows = new InvalidOperationException("bridge disconnected");
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), PointIn(_state));
+        Assert.Equal(["ElementAtPoint:42@1,2"], _fake.Calls);
+    }
+
+    [Fact]
+    public void FocusedElement_ProviderFails_FallsBackToUia()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.WindowQueryThrows = new InvalidOperationException("bridge disconnected");
+
+        Assert.Equal("42.7", FocusIn(_state));
+        Assert.Equal(["GetFocusedElement:42"], _fake.Calls);
+    }
+
+    [Fact]
+    public void FocusedElement_WindowNotOwned_FallsBackToUia()
+    {
+        Assert.Equal("42.7", FocusIn(_state));
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void FocusedElement_NotOverridden_SdkDefaultFallsBackToUia()
+    {
+        var state = StateWith(new MinimalTreeProvider { OwnedWindow = new IntPtr(42) });
+
+        Assert.Equal("42.7", FocusIn(state));
+    }
+
+    [Fact]
+    public void FocusedElement_ProviderCacheMiss_FallsBackToUia()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.WindowQueryThrows = new KeyNotFoundException("not in the provider's cache");
+
+        Assert.Equal("42.7", FocusIn(_state));
+    }
+
+    [Fact]
+    public void FocusedElement_IsAttachedThrowsKeyNotFound_FallsBackToUia()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.IsAttachedThrows = new KeyNotFoundException("no session");
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, NoWalk));
+    }
+
+    [Fact]
+    public void FocusedElement_EarlierProviderWindowCheckThrowsKeyNotFound_NextOwnerIsStillAsked()
+    {
+        var broken = new FakeTreeProvider { OwnsWindowThrows = new KeyNotFoundException("no such window") };
+        var owner = new FakeTreeProvider { OwnedWindow = new IntPtr(42) };
+
+        Assert.Equal("fake:focused", FocusIn(StateWith(broken, owner)));
+    }
+
+    [Fact]
+    public void FocusedElement_EarlierProviderWindowCheckThrows_NextOwnerIsStillAsked()
+    {
+        var broken = new FakeTreeProvider { OwnsWindowThrows = new InvalidOperationException("bridge disconnected") };
+        var owner = new FakeTreeProvider { OwnedWindow = new IntPtr(42) };
+
+        Assert.Equal("fake:focused", FocusIn(StateWith(broken, owner)));
+        Assert.Equal(["GetFocusedElement:42"], owner.Calls);
+    }
+
+    [Fact]
+    public void FocusedElement_FirstOwnerAnswersNull_LaterOwnersAreNotAsked()
+    {
+        var first = new MinimalTreeProvider { OwnedWindow = new IntPtr(42) };
+        var second = new FakeTreeProvider { OwnedWindow = new IntPtr(42) };
+
+        Assert.Equal("42.7", FocusIn(StateWith(first, second)));
+        Assert.Empty(second.Calls);
+    }
+
+    [Theory]
+    [InlineData("""{"x":10.6,"y":3}""", 11)]
+    [InlineData("""{"x":2.5,"y":3}""", 3)]
+    [InlineData("""{"x":-2.5,"y":3}""", -3)]
+    [InlineData("""{"x":-5,"y":3}""", -5)]
+    public void ElementAtPoint_ReadsAndRoundsCoordinates(string json, int expected) =>
+        Assert.Equal(expected, PointCommands.ReadCoordinate(JsonDocument.Parse(json).RootElement, "x"));
+
+    [Theory]
+    [InlineData("""{"y":3}""")]
+    [InlineData("""{"x":"10","y":3}""")]
+    [InlineData("""{"x":1e20,"y":3}""")]
+    [InlineData("""{"x":-2147483649,"y":3}""")]
+    public void ElementAtPoint_RejectsMissingOrNonNumericCoordinate(string json) =>
+        Assert.Throws<ArgumentException>(() => Execute("elementAtPoint", json));
+
+    [Fact]
+    public void ElementAtPoint_StaleProviderAnswer_SurfacesTheError()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.WindowQueryThrows = FakeElement.ElementNotAvailable();
+
+        Assert.Throws<System.Runtime.InteropServices.COMException>(() => PointIn(_state));
+    }
+
+    private static FakeElement UiaElement(params int[] runtimeId)
+    {
+        var element = new FakeElement();
+        element.Fake.Members["GetRuntimeId"] = _ => runtimeId;
+        return element;
+    }
+
+    private static (IntPtr, string) NoWalk(IUIAutomationElement _) =>
+        throw new InvalidOperationException("The window walk must be skipped.");
+
+    private static (IntPtr, string) Window42(IUIAutomationElement _) => (new IntPtr(42), "Target");
+
+    [Fact]
+    public void ElementAtPoint_NoProviderAttached_SkipsTheWindowWalk()
+    {
+        var result = PointCommands.Resolve(new SessionState(), UiaElement(42, 7).Element, 1, 2, NoWalk);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), result);
+    }
+
+    [Fact]
+    public void ElementAtPoint_ProviderOwnsTheWindow_ReturnsBothElements()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        var result = PointCommands.Resolve(_state, UiaElement(42, 7).Element, 1, 2, Window42);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", "fake", "fake:at:1,2"), result);
+    }
+
+    [Fact]
+    public void ElementAtPoint_UiaElementVanished_ReturnsNothingWithoutFailing()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        var vanished = new FakeElement();
+        vanished.Fake.Members["GetRuntimeId"] = _ => throw FakeElement.ElementNotAvailable();
+
+        var result = PointCommands.Resolve(_state, vanished.Element, 1, 2, NoWalk);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult(null, null, null), result);
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_OwnsWindowThrows_ReturnsTheUiaElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.OwnsWindowThrows = new InvalidOperationException("bridge disconnected");
+
+        var result = PointCommands.Resolve(_state, UiaElement(42, 7).Element, 1, 2, Window42);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), result);
+    }
+
+    [Fact]
+    public void Focused_OwnsWindowThrows_SavesTheUiaElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.OwnsWindowThrows = new InvalidOperationException("bridge disconnected");
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, Window42));
+    }
+
+    [Fact]
+    public void Focused_IsAttachedThrows_SkipsTheWindowWalk()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.IsAttachedThrows = new InvalidOperationException("bridge disconnected");
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, NoWalk));
+    }
+
+    [Fact]
+    public void Focused_ProviderAnswersWithAForeignId_IsIgnored()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.ForeignAnswer = true;
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, Window42));
+    }
+
+    [Fact]
+    public void ElementAtPoint_ProviderAnswersWithAForeignId_IsIgnored()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+        _fake.ForeignAnswer = true;
+
+        var result = PointCommands.Resolve(_state, UiaElement(42, 7).Element, 1, 2, Window42);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), result);
+    }
+
+    [Fact]
+    public void ElementAtPoint_NoUiaElement_ReturnsNothing()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        var result = PointCommands.Resolve(_state, null, 1, 2, NoWalk);
+
+        Assert.Equal(new PointCommands.ElementAtPointResult(null, null, null), result);
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void ElementAtPoint_NoTopLevelWindow_SkipsProviders()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        var result = PointCommands.Resolve(_state, UiaElement(42, 7).Element, 1, 2, _ => (IntPtr.Zero, ""));
+
+        Assert.Equal(new PointCommands.ElementAtPointResult("42.7", null, null), result);
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void Focused_NoProviderAttached_SkipsTheWindowWalk() =>
+        Assert.Equal("42.7", FindCommands.ResolveFocused(new SessionState(), UiaElement(42, 7).Element, NoWalk));
+
+    [Fact]
+    public void Focused_ProviderOwnsTheWindow_ItsElementWins()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        Assert.Equal("fake:focused", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, Window42));
+        Assert.Empty(_state.ElementTable);
+    }
+
+    [Fact]
+    public void Focused_WindowNotOwned_SavesTheUiaElement()
+    {
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, Window42));
+        Assert.True(_state.ElementTable.ContainsKey("42.7"));
+    }
+
+    [Fact]
+    public void Focused_NoTopLevelWindow_SavesTheUiaElement()
+    {
+        _fake.OwnedWindow = new IntPtr(42);
+
+        Assert.Equal("42.7", FindCommands.ResolveFocused(_state, UiaElement(42, 7).Element, _ => (IntPtr.Zero, "")));
+        Assert.Empty(_fake.Calls);
+    }
+
+    [Fact]
+    public void Focused_NothingFocused_IsNoSuchElement() =>
+        Assert.Throws<KeyNotFoundException>(() => FindCommands.ResolveFocused(_state, null, NoWalk));
+
     /// <summary>
-    /// Records every call. Overrides only <see cref="ITreeProvider.Collapse"/> and
-    /// <see cref="ITreeProvider.FindItemInContainer"/> among the optional capabilities, so
+    /// Records every call. Overrides only <see cref="ITreeProvider.Collapse"/>,
+    /// <see cref="ITreeProvider.FindItemInContainer"/>, <see cref="ITreeProvider.ElementAtPoint"/> and
+    /// <see cref="ITreeProvider.GetFocusedElement"/> among the optional capabilities, so
     /// the rest exercise the SDK default bodies.
     /// </summary>
     private sealed class FakeTreeProvider : ITreeProvider
@@ -211,9 +514,19 @@ public class ElementRoutingTests
         public string Name => "fake";
         public IReadOnlyList<string> ElementIdPrefixes { get; } = ["fake:"];
         public bool OwnsElementId(string elementId) => elementId.StartsWith("fake:", StringComparison.Ordinal);
-        public bool IsAttached => true;
+        public Exception? IsAttachedThrows { get; set; }
+        public bool IsAttached
+        {
+            get
+            {
+                if (IsAttachedThrows != null) throw IsAttachedThrows;
+                return true;
+            }
+        }
         public IntPtr OwnedWindow { get; set; }
-        public bool OwnsWindow(IntPtr hwnd, string windowTitle) => OwnedWindow != IntPtr.Zero && hwnd == OwnedWindow;
+        public Exception? OwnsWindowThrows { get; set; }
+        public bool OwnsWindow(IntPtr hwnd, string windowTitle) =>
+            OwnsWindowThrows != null ? throw OwnsWindowThrows : OwnedWindow != IntPtr.Zero && hwnd == OwnedWindow;
         public string? GetWindowRootId(IntPtr hwnd, string windowTitle) => OwnsWindow(hwnd, windowTitle) ? "fake:window" : null;
         public bool AutoRouteStandardFind => false;
         public bool AutoSwapsPageSource => OwnedWindow != IntPtr.Zero;
@@ -239,6 +552,20 @@ public class ElementRoutingTests
         public void Collapse(string elementId) => Record(nameof(Collapse), elementId);
         public string? FindItemInContainer(string containerId, string name) =>
             (string?)Record(nameof(FindItemInContainer), containerId, $"fake:item:{name}");
+        /// <summary>When set, ElementAtPoint and GetFocusedElement throw it after recording the call.</summary>
+        public Exception? WindowQueryThrows { get; set; }
+        /// <summary>When true, ElementAtPoint and GetFocusedElement answer with an id outside this provider's prefix.</summary>
+        public bool ForeignAnswer { get; set; }
+        public string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y)
+        {
+            Record(nameof(ElementAtPoint), $"{hwnd}@{x},{y}");
+            return WindowQueryThrows != null ? throw WindowQueryThrows : ForeignAnswer ? "42.7" : $"fake:at:{x},{y}";
+        }
+        public string? GetFocusedElement(IntPtr hwnd, string windowTitle)
+        {
+            Record(nameof(GetFocusedElement), hwnd.ToString());
+            return WindowQueryThrows != null ? throw WindowQueryThrows : ForeignAnswer ? "42.7" : "fake:focused";
+        }
 
         public void BuildPageSourceXml(string rootElementId, XmlDocument doc, XmlElement? parent)
         {
@@ -258,7 +585,8 @@ public class ElementRoutingTests
         public IReadOnlyList<string> ElementIdPrefixes { get; } = ["min:"];
         public bool OwnsElementId(string elementId) => elementId.StartsWith("min:", StringComparison.Ordinal);
         public bool IsAttached => true;
-        public bool OwnsWindow(IntPtr hwnd, string windowTitle) => false;
+        public IntPtr OwnedWindow { get; init; }
+        public bool OwnsWindow(IntPtr hwnd, string windowTitle) => OwnedWindow != IntPtr.Zero && hwnd == OwnedWindow;
         public string? GetWindowRootId(IntPtr hwnd, string windowTitle) => null;
         public bool AutoRouteStandardFind => false;
         public bool AutoSwapsPageSource => false;

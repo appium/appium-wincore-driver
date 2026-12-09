@@ -152,10 +152,28 @@ public static class FindCommands
         }
     }
 
-    public static object? FindElementFocused(SessionState state, JsonElement? parameters)
+    /// <summary>
+    /// The element with keyboard focus. When an attached tree provider owns the top-level
+    /// window holding UI Automation's focused element, the provider's focused element wins:
+    /// UI Automation only sees the provider's host pane there. A provider that answers null
+    /// (the SDK default) falls back to UI Automation.
+    /// </summary>
+    public static object? FindElementFocused(SessionState state, JsonElement? parameters) =>
+        ResolveFocused(state, state.Automation.GetFocusedElement(), e => TopLevelWindow.Of(state, e));
+
+    /// <summary>
+    /// The id answered for the UIA focused element. Providers are asked through its
+    /// top-level window (<paramref name="windowOf"/>, a UIA walk), which runs only when one
+    /// is attached: the active element is read on nearly every focus check.
+    /// </summary>
+    internal static string ResolveFocused(SessionState state, IUIAutomationElement? focused,
+        Func<IUIAutomationElement, (IntPtr Hwnd, string Title)> windowOf)
     {
-        var focused = state.Automation.GetFocusedElement();
-        return state.SaveElementAndReturnId(focused);
+        if (focused == null) throw new KeyNotFoundException("No element has keyboard focus.");
+
+        return state.Providers.AskWindowOwner(() => windowOf(focused), "GetFocusedElement",
+                   (provider, hwnd, title) => provider.GetFocusedElement(hwnd, title))?.ElementId
+               ?? state.SaveElementAndReturnId(focused);
     }
 
     public static object? SaveRootElementToTable(SessionState state, JsonElement? parameters)

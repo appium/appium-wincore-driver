@@ -15,8 +15,11 @@ namespace Wincore.ServerSdk;
 /// Implementations own their connection + element cache and must be thread-safe for
 /// the host's single request-loop thread (calls are serialized).
 ///
-/// Capabilities added after SDK 1.0 carry a default "not supported" body — see the
-/// optional capabilities section. Window operations (maximize / move / close …) are
+/// Capabilities added after SDK 1.0 carry a default body, so older plugins keep loading —
+/// see the optional capabilities section. Most throw "not supported". Those where the
+/// host already holds a UI Automation answer (<see cref="ElementAtPoint"/>,
+/// <see cref="GetFocusedElement"/>) instead return null, which means "no answer: keep
+/// the UI Automation element". Window operations (maximize / move / close …) are
 /// deliberately absent: the host always performs them through UI Automation.
 /// </summary>
 public interface ITreeProvider : IDisposable
@@ -147,6 +150,39 @@ public interface ITreeProvider : IDisposable
     /// </summary>
     /// <returns>The entry's id (minted by this provider), or null when there is no such entry.</returns>
     string? FindItemInContainer(string containerId, string name) => throw Unsupported(nameof(FindItemInContainer));
+
+    /// <summary>
+    /// The deepest element of this provider's tree at a screen point, for a top-level
+    /// window this provider <see cref="OwnsWindow"/>s. The host always reports the UI
+    /// Automation element at the point as well; this adds the provider's view of the same
+    /// spot. Only consulted while <see cref="IsAttached"/>. Called on the host's single
+    /// request thread with no timeout, so return promptly: a call that blocks stalls every
+    /// other command in the session.
+    /// The default returns null, so a provider that does not implement it yet simply
+    /// contributes no element.
+    /// </summary>
+    /// <param name="hwnd">The top-level window under the point.</param>
+    /// <param name="windowTitle">That window's title, as passed to <see cref="OwnsWindow"/>.</param>
+    /// <param name="x">Screen x in physical pixels (the host is per-monitor DPI aware).</param>
+    /// <param name="y">Screen y in physical pixels.</param>
+    /// <returns>The element's id (minted by this provider), or null when there is none.</returns>
+    string? ElementAtPoint(IntPtr hwnd, string windowTitle, int x, int y) => null;
+
+    /// <summary>
+    /// The element of this provider's tree that has keyboard focus, for the top-level window
+    /// holding the UI Automation focused element, when this provider <see cref="OwnsWindow"/>s it.
+    /// Backs the host's active element: a non-null id is returned to the client instead of
+    /// the UI Automation focused element, which for a provider-owned
+    /// window is usually just the opaque host pane. Called on the host's single request
+    /// thread with no timeout, and clients poll the active element often, so return
+    /// promptly (null when the runtime does not answer quickly). Only consulted while
+    /// <see cref="IsAttached"/>. The default returns null, so the host keeps answering
+    /// with the UI Automation focused element until a provider implements it.
+    /// </summary>
+    /// <param name="hwnd">The top-level window holding the UI Automation focused element.</param>
+    /// <param name="windowTitle">That window's title, as passed to <see cref="OwnsWindow"/>.</param>
+    /// <returns>The focused element's id (minted by this provider), or null to fall back to UI Automation.</returns>
+    string? GetFocusedElement(IntPtr hwnd, string windowTitle) => null;
 
     private NotSupportedException Unsupported(string operation) =>
         new($"The '{Name}' tree provider does not support {operation}.");

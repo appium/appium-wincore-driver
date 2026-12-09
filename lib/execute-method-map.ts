@@ -97,6 +97,7 @@ export const executeMethodMap: ExecuteMethodMap<AppiumWincoreDriver> = {
   'windows: getWindowElement': {command: 'getWindowElement'},
   'windows: getMonitors': {command: 'windowsGetMonitors'},
   'windows: getDpiScale': {command: 'emGetDpiScale'},
+  'windows: elementAtPoint': {command: 'emElementAtPoint', params: {required: ['x', 'y']}},
   'windows: switchToWindowByTitle': {
     command: 'emSwitchToWindowByTitle',
     params: {optional: ['title', 'exact']},

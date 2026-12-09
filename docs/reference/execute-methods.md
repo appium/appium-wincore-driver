@@ -363,6 +363,31 @@ if (secondary) {
 Returns the primary display's DPI scaling factor as a number, e.g. `1.5`
 for 150% scaling. No arguments.
 
+### windows: elementAtPoint
+
+Returns the element under a screen point. The `element` field is the UI
+Automation element at that point, the same element the page source
+shows. If a tree provider owns the top-level window under the point, it
+also resolves the point in its own tree. Its element is returned in
+`providerElement`, with the provider's name in `provider`.
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `x` | number | yes | Screen x in physical pixels |
+| `y` | number | yes | Screen y in physical pixels |
+
+Returns `{ element, providerElement, provider }`. Each element is an
+element reference or `null`. `providerElement` and `provider` are `null`
+when no tree provider owns the window or the provider does not resolve
+points. All three are `null` when UI Automation finds no element at the
+point.
+
+```js
+const {element, providerElement} = await driver.executeScript(
+  'windows: elementAtPoint', [{x: 640, y: 360}]
+);
+```
+
 ### windows: getNativeChildren
 
 Walks the raw MSAA (`IAccessible`) tree of an element, for legacy
