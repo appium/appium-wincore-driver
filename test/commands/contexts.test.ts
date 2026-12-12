@@ -6,6 +6,7 @@ import * as support from 'appium/support.js';
 
 import {
   assertCalled,
+  assertCalledTimes,
   assertCalledWith,
   assertNotCalled,
   calls,
@@ -79,6 +80,7 @@ function createMockDriver(capsOverrides: Record<string, unknown> = {}): any {
     proxyCommand: null,
     currentContext: null,
     webviewDevtoolsPort: 10900,
+    webviewDiscoveryFailures: 0,
     log: {debug: mock.fn(), info: mock.fn(), warn: mock.fn()},
     isFeatureEnabled: mock.fn((_name: string) => false),
     getCurrentContext: contexts.getCurrentContext,
@@ -170,8 +172,11 @@ describe('getWebViewDetails', () => {
 
   describe('when the DevTools endpoint does not answer', () => {
     const debugMessages = (driver: any): string[] => calls(driver.log.debug).map(([msg]) => String(msg));
-    const hintCalls = (driver: any) =>
-      calls(driver.log.info).filter(([msg]) => String(msg).startsWith('No WebView2 DevTools endpoint'));
+    const failedPoll = (driver: any) => {
+      const err = new Error('ECONNREFUSED');
+      queueRejected(mockedCdpRequest, err, err);
+      return driver.getContexts();
+    };
 
     it('logs why each CDP request failed', async () => {
       queueRejected(
@@ -219,31 +224,43 @@ describe('getWebViewDetails', () => {
       assert.ok(debugMessages(driver).includes('CDP request to localhost:10900/json/version failed: ECONNRESET'));
     });
 
-    it('explains how the port reaches WebView2 once per session, however often clients poll', async () => {
-      mockedCdpRequest.mock.mockImplementation(async () => {
-        throw new Error('connect ECONNREFUSED 127.0.0.1:10900');
-      });
+    it('waits for three consecutive failures and logs the hint only once per session', async () => {
       const driver = createMockDriver();
-      driver.webviewDiscoveryHintShown = false;
-      for (let i = 0; i < 3; i++) {
-        await contexts.getContexts.call(driver);
-      }
-      const hints = hintCalls(driver);
-      assert.equal(hints.length, 1);
-      const hint = String(hints[0][0]);
+      await failedPoll(driver);
+      await failedPoll(driver);
+      assertNotCalled(driver.log.info);
+
+      await failedPoll(driver);
+      assertCalledTimes(driver.log.info, 1);
+      const [[hint]] = calls(driver.log.info);
       assert.match(hint, /localhost:10900/);
+      assert.match(hint, /not have created a webview yet/);
       assert.match(hint, /--remote-debugging-port=10900/);
+      assert.match(hint, /For WebView2/);
       assert.match(hint, /WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS/);
-      assert.match(hint, /Runtime 150 and later also ignores this variable when the app runs elevated/);
+      assert.match(hint, /Runtime 150.*elevated/);
+
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await driver.getContexts();
+      for (let i = 0; i < 3; i++) {
+        await failedPoll(driver);
+      }
+      assertCalledTimes(driver.log.info, 1);
     });
 
-    it('does not show the hint when the endpoint answers', async () => {
-      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+    it('resets the failure count when either endpoint responds, even with no pages', async () => {
       const driver = createMockDriver();
-      driver.webviewDiscoveryHintShown = false;
-      await contexts.getWebViewDetails.call(driver);
-      assert.equal(hintCalls(driver).length, 0);
-      assert.equal(driver.webviewDiscoveryHintShown, false);
+      for (const response of [
+        [MOCK_VERSION_RESPONSE, undefined],
+        [undefined, []],
+      ]) {
+        await failedPoll(driver);
+        await failedPoll(driver);
+        queueResolved(mockedCdpRequest, ...response);
+        await driver.getContexts();
+      }
+      await failedPoll(driver);
+      assertNotCalled(driver.log.info);
     });
   });
 });

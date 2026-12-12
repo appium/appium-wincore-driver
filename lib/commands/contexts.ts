@@ -14,6 +14,7 @@ import {cdpRequest, resolveChromeDriverVersion} from '../utils/index.js';
 const NATIVE_APP = 'NATIVE_APP';
 const WEBVIEW = 'WEBVIEW';
 const WEBVIEW_BASE = `${WEBVIEW}_`;
+const WEBVIEW_HINT_THRESHOLD = 3;
 
 /**
  * Gets the name of the currently active context (`NATIVE_APP` or a `WEBVIEW_<id>` handle).
@@ -215,36 +216,30 @@ export async function getWebViewDetails(this: AppiumWincoreDriver, waitForWebvie
 
   const port = (this.webviewDevtoolsPort ??= this.caps.webviewDevtoolsPort ?? null);
 
-  // Clients poll getContexts while waiting for a webview, so failures are logged at debug
-  // level; the hint below is shown once per session.
-  const logFailure = (endpoint: string) => (err: unknown) => {
-    this.log.debug(`CDP request to ${host}:${port}${endpoint} failed: ${describeCdpError(err)}`);
-    return undefined;
+  const request = async <T>(endpoint: string): Promise<T | undefined> => {
+    try {
+      return await cdpRequest.call(this, {host, port, endpoint, timeout: 10000});
+    } catch (err) {
+      this.log.debug(`CDP request to ${host}:${port}${endpoint} failed: ${describeCdpError(err)}`);
+    }
   };
-  const info = await (
-    cdpRequest.call(this, {host, port, endpoint: '/json/version', timeout: 10000}) as Promise<CDPVersionResponse>
-  ).catch(logFailure('/json/version'));
-  const pages = await (
-    cdpRequest.call(this, {host, port, endpoint: '/json/list', timeout: 10000}) as Promise<CDPListResponse>
-  ).catch(logFailure('/json/list'));
+  const info = await request<CDPVersionResponse>('/json/version');
+  const pages = await request<CDPListResponse>('/json/list');
 
-  if (info === undefined && pages === undefined && !this.webviewDiscoveryHintShown) {
-    this.webviewDiscoveryHintShown = true;
-    this.log.info(
-      `No WebView2 DevTools endpoint answered on ${host}:${port}. WebView2 opens it only when ` +
-        `msedgewebview2.exe is started with --remote-debugging-port=${port}. The driver passes that flag ` +
-        `through the WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS environment variable, so it only reaches an app ` +
-        `that the driver launched itself (not one attached via "appium:appTopLevelWindow", "root"/"none", ` +
-        `or an instance already running before the session). WebView2 Runtime 150 and later also ignores ` +
-        `this variable when the app runs elevated (as administrator, e.g. on GitHub-hosted runners); see ` +
-        `"No web views in an elevated session" in the hybrid guide. To check, look for the flag in the ` +
-        `command line of the msedgewebview2.exe processes.`,
-    );
+  // A webview may still be starting. Stop counting once the session has logged the hint.
+  if (this.webviewDiscoveryFailures < WEBVIEW_HINT_THRESHOLD) {
+    if (info !== undefined || pages !== undefined) {
+      this.webviewDiscoveryFailures = 0;
+    } else if (++this.webviewDiscoveryFailures === WEBVIEW_HINT_THRESHOLD) {
+      this.log.info(
+        `No DevTools endpoint answered on ${host}:${port}. The app may not have created a webview yet. ` +
+          `Check that the browser or webview started with --remote-debugging-port=${port}. ` +
+          'For WebView2, the driver sets WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS only for apps it launches. ' +
+          'WebView2 Runtime 150 and later ignores this variable in elevated apps. See the hybrid guide.',
+      );
+    }
   }
-
-  const webViewDetails: WebViewDetails = {info, pages};
-
-  return webViewDetails;
+  return {info, pages};
 }
 
 /**
