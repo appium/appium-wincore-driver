@@ -1,0 +1,91 @@
+{
+  "boundaries": [],
+  "cycles": {
+    "runtime": [],
+    "typeOnly": [
+      {
+        "cycle": ["lib/commands/actions.ts", "lib/driver.ts", "lib/commands/index.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/app.ts", "lib/driver.ts", "lib/commands/index.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/contexts.ts", "lib/driver.ts", "lib/commands/index.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/device.ts", "lib/driver.ts", "lib/commands/index.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/device.ts", "lib/driver.ts", "lib/commands/index.ts", "lib/commands/extension.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/element.ts", "lib/driver.ts", "lib/commands/index.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/element.ts", "lib/driver.ts", "lib/commands/index.ts", "lib/commands/extension.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": [
+          "lib/commands/execute-methods.ts",
+          "lib/commands/extension.ts",
+          "lib/driver.ts",
+          "lib/commands/index.ts"
+        ],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": [
+          "lib/commands/execute-methods.ts",
+          "lib/commands/native.ts",
+          "lib/driver.ts",
+          "lib/commands/index.ts"
+        ],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/execute-methods.ts", "lib/driver.ts", "lib/commands/index.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": [
+          "lib/commands/extension.ts",
+          "lib/commands/screen-recorder.ts",
+          "lib/driver.ts",
+          "lib/commands/index.ts"
+        ],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/extension.ts", "lib/driver.ts", "lib/commands/index.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/ie-session.ts", "lib/driver.ts", "lib/commands/index.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/index.ts", "lib/commands/native.ts", "lib/driver.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/index.ts", "lib/commands/server-session.ts", "lib/driver.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/index.ts", "lib/commands/system.ts", "lib/driver.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      },
+      {
+        "cycle": ["lib/commands/screen-recorder.ts", "lib/driver.ts"],
+        "reason": "Command modules take AppiumWincoreDriver as the type of this; commands/index.ts mixes them into the class via declare module"
+      }
+    ]
+  }
+}

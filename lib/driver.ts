@@ -1,6 +1,7 @@
 import type {
   DefaultCreateSessionResult,
   Element,
+  ExecuteMethodMap,
   ExternalDriver,
   InitialOpts,
   RouteMatcher,
@@ -73,7 +74,8 @@ function capToString(value: unknown): string {
 }
 
 export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, StringRecord> {
-  static executeMethodMap = executeMethodMap;
+  // Compile-time check that every execute method maps to a command of this class
+  static executeMethodMap = executeMethodMap satisfies ExecuteMethodMap<AppiumWincoreDriver>;
 
   serverClient?: WincoreServerClient;
   mouseButtonsDown: Set<number> = new Set();
