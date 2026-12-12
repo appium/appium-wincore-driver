@@ -13,7 +13,7 @@ import {orCondition, propertyCondition} from '../server/conditions.js';
 import type {RectResult} from '../server/protocol.js';
 import type {Enum} from '../types.js';
 import {parseUiaSelector} from '../uia-selector/parser.js';
-import {lenientSleep} from '../utils/index.js';
+import {lenientSleep, momentToDotNetFormat} from '../utils/index.js';
 import type {VirtualKey} from '../winapi/types/index.js';
 import {KeyEventFlags} from '../winapi/types/index.js';
 import {
@@ -29,8 +29,6 @@ import {
   sendsAsUnicodePacket,
   typeKey,
 } from '../winapi/user32.js';
-import {momentToDotNetFormat} from './device.js';
-import {click} from './element.js';
 import type {UploadOptions} from './screen-recorder.js';
 import {DEFAULT_EXT, ScreenRecorder, uploadRecordedMedia} from './screen-recorder.js';
 
@@ -218,7 +216,7 @@ async function expandViaAltDown(this: AppiumWincoreDriver, elementId: string): P
   // re-check reports InvalidElementState if the keystroke did nothing.
   if (!(await hasKeyboardFocus.call(this, elementId))) {
     try {
-      await click.call(this, elementId);
+      await this.click(elementId);
       await sleep(50);
     } catch (err) {
       if (!isErrorType(err, errors.ElementNotInteractableError)) {

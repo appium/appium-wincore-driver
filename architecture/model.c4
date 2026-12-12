@@ -7,7 +7,7 @@ model {
       metadata { paths 'lib/driver.ts' }
     }
     commands = component 'commands' {
-      description 'The driver commands (actions, elements, apps, contexts, screen recording, ...), written as functions bound to the driver instance and mixed in through commands/index.ts.'
+      description 'The driver commands (actions, elements, apps, contexts, screen recording, ...), written as functions bound to the driver instance.'
       metadata { paths 'lib/commands/**' }
     }
     server = component 'server' {

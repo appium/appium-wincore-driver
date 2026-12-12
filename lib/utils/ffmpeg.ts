@@ -13,7 +13,7 @@ const FFMPEG_HINT = 'Set the ffmpegExecutablePath capability to use a local ffmp
 
 type Log = AppiumLogger;
 /** The part of the driver needed here (keeps utils independent of the driver class). */
-interface FfmpegHost {
+export interface FfmpegHost {
   caps: {ffmpegExecutablePath?: string};
   log: Log;
 }

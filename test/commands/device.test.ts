@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 
-import {getDeviceTime, momentToDotNetFormat} from '../../lib/commands/device.js';
+import {getDeviceTime} from '../../lib/commands/device.js';
+import {momentToDotNetFormat} from '../../lib/utils/index.js';
 import {createMockDriver} from '../fixtures/driver.js';
 import {assertCalledTimes, calls} from '../helpers/mock.js';
 
