@@ -93,6 +93,7 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
   _screenRecorder: ScreenRecorder | null = null;
   _logFileMirror: LogFileMirror | null = null;
   webviewDevtoolsPort: number | null = null;
+  webviewDiscoveryHintShown: boolean = false;
   ieSession: IESession | null = null;
   ieContext: boolean = false;
   ieHwnd?: number;

@@ -208,7 +208,8 @@ Enables automation of WebView2, Chrome and Edge content over the Chrome DevTools
 | `appium:webviewDevtoolsPort` | `number` | Selected automatically |
 
 The remote debugging port to connect to. For WebView2 applications launched by the driver, the
-port is selected and injected automatically.
+port is selected and injected automatically, except when the app runs elevated (see
+[No web views in an elevated session](../guides/hybrid.md#no-web-views-in-an-elevated-session)).
 
 ### chromedriverExecutablePath
 

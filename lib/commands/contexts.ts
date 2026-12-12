@@ -215,16 +215,51 @@ export async function getWebViewDetails(this: AppiumWincoreDriver, waitForWebvie
 
   const port = (this.webviewDevtoolsPort ??= this.caps.webviewDevtoolsPort ?? null);
 
+  // Clients poll getContexts while waiting for a webview, so failures are logged at debug
+  // level; the hint below is shown once per session.
+  const logFailure = (endpoint: string) => (err: unknown) => {
+    this.log.debug(`CDP request to ${host}:${port}${endpoint} failed: ${describeCdpError(err)}`);
+    return undefined;
+  };
   const info = await (
     cdpRequest.call(this, {host, port, endpoint: '/json/version', timeout: 10000}) as Promise<CDPVersionResponse>
-  ).catch(() => undefined);
+  ).catch(logFailure('/json/version'));
   const pages = await (
     cdpRequest.call(this, {host, port, endpoint: '/json/list', timeout: 10000}) as Promise<CDPListResponse>
-  ).catch(() => undefined);
+  ).catch(logFailure('/json/list'));
+
+  if (info === undefined && pages === undefined && !this.webviewDiscoveryHintShown) {
+    this.webviewDiscoveryHintShown = true;
+    this.log.info(
+      `No WebView2 DevTools endpoint answered on ${host}:${port}. WebView2 opens it only when ` +
+        `msedgewebview2.exe is started with --remote-debugging-port=${port}. The driver passes that flag ` +
+        `through the WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS environment variable, so it only reaches an app ` +
+        `that the driver launched itself (not one attached via "appium:appTopLevelWindow", "root"/"none", ` +
+        `or an instance already running before the session). WebView2 Runtime 150 and later also ignores ` +
+        `this variable when the app runs elevated (as administrator, e.g. on GitHub-hosted runners); see ` +
+        `"No web views in an elevated session" in the hybrid guide. To check, look for the flag in the ` +
+        `command line of the msedgewebview2.exe processes.`,
+    );
+  }
 
   const webViewDetails: WebViewDetails = {info, pages};
 
   return webViewDetails;
+}
+
+/**
+ * Formats a CDP request failure for logging. Connection errors carry the code and the
+ * address that was tried (e.g. `ECONNREFUSED 127.0.0.1:9222`); when Node tries several
+ * addresses for `localhost`, the individual errors are listed.
+ */
+function describeCdpError(err: unknown): string {
+  if (err instanceof AggregateError && err.errors.length > 0) {
+    return err.errors.map(describeCdpError).join('; ');
+  }
+  if (err instanceof Error) {
+    return err.message || ((err as NodeJS.ErrnoException).code ?? err.name);
+  }
+  return String(err);
 }
 
 const CDN_ENV_VARS = {

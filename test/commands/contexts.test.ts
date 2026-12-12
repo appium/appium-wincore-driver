@@ -11,6 +11,7 @@ import {
   calls,
   clearCalls,
   mockModule,
+  queueRejected,
   queueResolved,
 } from '../helpers/mock.js';
 
@@ -165,6 +166,85 @@ describe('getWebViewDetails', () => {
     const result = await contexts.getWebViewDetails.call(driver);
     assert.deepEqual(result.info, MOCK_VERSION_RESPONSE);
     assert.deepEqual(result.pages, MOCK_PAGES);
+  });
+
+  describe('when the DevTools endpoint does not answer', () => {
+    const debugMessages = (driver: any): string[] => calls(driver.log.debug).map(([msg]) => String(msg));
+    const hintCalls = (driver: any) =>
+      calls(driver.log.info).filter(([msg]) => String(msg).startsWith('No WebView2 DevTools endpoint'));
+
+    it('logs why each CDP request failed', async () => {
+      queueRejected(
+        mockedCdpRequest,
+        Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:10900'), {code: 'ECONNREFUSED'}),
+        new Error('Request timed out'),
+      );
+      const driver = createMockDriver();
+      await contexts.getWebViewDetails.call(driver);
+      const messages = debugMessages(driver);
+      assert.ok(
+        messages.includes('CDP request to localhost:10900/json/version failed: connect ECONNREFUSED 127.0.0.1:10900'),
+        messages.join('\n'),
+      );
+      assert.ok(
+        messages.includes('CDP request to localhost:10900/json/list failed: Request timed out'),
+        messages.join('\n'),
+      );
+    });
+
+    it('lists every address Node tried for localhost', async () => {
+      const aggregate = new AggregateError(
+        [
+          Object.assign(new Error('connect ECONNREFUSED ::1:10900'), {code: 'ECONNREFUSED'}),
+          Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:10900'), {code: 'ECONNREFUSED'}),
+        ],
+        '',
+      );
+      queueRejected(mockedCdpRequest, aggregate, aggregate);
+      const driver = createMockDriver();
+      await contexts.getWebViewDetails.call(driver);
+      assert.ok(
+        debugMessages(driver).includes(
+          'CDP request to localhost:10900/json/version failed: ' +
+            'connect ECONNREFUSED ::1:10900; connect ECONNREFUSED 127.0.0.1:10900',
+        ),
+      );
+    });
+
+    it('falls back to the error code when the message is empty', async () => {
+      const err = Object.assign(new Error(''), {code: 'ECONNRESET'});
+      queueRejected(mockedCdpRequest, err, err);
+      const driver = createMockDriver();
+      await contexts.getWebViewDetails.call(driver);
+      assert.ok(debugMessages(driver).includes('CDP request to localhost:10900/json/version failed: ECONNRESET'));
+    });
+
+    it('explains how the port reaches WebView2 once per session, however often clients poll', async () => {
+      mockedCdpRequest.mock.mockImplementation(async () => {
+        throw new Error('connect ECONNREFUSED 127.0.0.1:10900');
+      });
+      const driver = createMockDriver();
+      driver.webviewDiscoveryHintShown = false;
+      for (let i = 0; i < 3; i++) {
+        await contexts.getContexts.call(driver);
+      }
+      const hints = hintCalls(driver);
+      assert.equal(hints.length, 1);
+      const hint = String(hints[0][0]);
+      assert.match(hint, /localhost:10900/);
+      assert.match(hint, /--remote-debugging-port=10900/);
+      assert.match(hint, /WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS/);
+      assert.match(hint, /Runtime 150 and later also ignores this variable when the app runs elevated/);
+    });
+
+    it('does not show the hint when the endpoint answers', async () => {
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      const driver = createMockDriver();
+      driver.webviewDiscoveryHintShown = false;
+      await contexts.getWebViewDetails.call(driver);
+      assert.equal(hintCalls(driver).length, 0);
+      assert.equal(driver.webviewDiscoveryHintShown, false);
+    });
   });
 });
 
