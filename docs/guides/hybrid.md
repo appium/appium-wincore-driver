@@ -182,12 +182,15 @@ Any of the following works:
     ```powershell
     $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
     if (-not (Test-Path $key)) { New-Item $key | Out-Null }
-    New-ItemProperty -Force -Path $key -Name 'YourApp.exe' -Value '--remote-debugging-port=9222'
+    New-ItemProperty -Path $key -Name 'YourApp.exe' -Value '--remote-debugging-port=9222'
     ```
 
-    To clean up afterwards:
+    `New-ItemProperty` fails if a `YourApp.exe` value already exists instead of overwriting it;
+    if one is already set, record its previous value and restore it afterwards rather than deleting
+    it. Otherwise, to clean up afterwards:
 
     ```powershell
+    $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
     Remove-ItemProperty -Path $key -Name 'YourApp.exe'
     ```
 
