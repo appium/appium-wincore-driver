@@ -93,6 +93,7 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
   _screenRecorder: ScreenRecorder | null = null;
   _logFileMirror: LogFileMirror | null = null;
   webviewDevtoolsPort: number | null = null;
+  /** Consecutive failed discovery polls; saturates at WEBVIEW_HINT_THRESHOLD once the hint has been logged. */
   webviewDiscoveryFailures = 0;
   ieSession: IESession | null = null;
   ieContext: boolean = false;

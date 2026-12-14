@@ -176,16 +176,26 @@ Any of the following works:
 
 * Set the port in the `HKLM` policy for the app's executable name, and provide the same port in
   [`appium:webviewDevtoolsPort`](../reference/capabilities.md#webviewdevtoolsport). The policy
-  applies to every instance of that executable on the machine, so remove it when the tests are done:
+  persists across reboots and applies to every instance of that executable for all users on the
+  machine, so create the key only if missing and remove the entry when the tests are done:
 
     ```powershell
     $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-    New-Item -Force $key | Out-Null
+    if (-not (Test-Path $key)) { New-Item $key | Out-Null }
     New-ItemProperty -Force -Path $key -Name 'YourApp.exe' -Value '--remote-debugging-port=9222'
     ```
 
-The debugging port gives any local process full control over the app's web content, so only enable
-it on test machines.
+    To clean up afterwards:
+
+    ```powershell
+    Remove-ItemProperty -Path $key -Name 'YourApp.exe'
+    ```
+
+Because the app is running elevated, both workarounds that keep elevation expose an unauthenticated
+debugging endpoint on a fixed, guessable port (`9222`) of a High-integrity process. Any unprivileged
+local process or user can connect and run script inside the elevated app (the privilege-escalation
+path that WebView2 Runtime 150 blocks by default). Only enable this on single-user, disposable test
+machines, not on shared CI or development hosts.
 
 ### Downloading
 
