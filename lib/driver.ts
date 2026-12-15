@@ -129,6 +129,8 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
   _screenRecorder: ScreenRecorder | null = null;
   _logFileMirror: LogFileMirror | null = null;
   webviewDevtoolsPort: number | null = null;
+  /** Consecutive failed discovery polls; saturates at WEBVIEW_HINT_THRESHOLD once the hint has been logged. */
+  webviewDiscoveryFailures = 0;
   ieSession: IESession | null = null;
   ieContext: boolean = false;
   ieHwnd?: number;
@@ -261,6 +263,7 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
     try {
       this.log.debug('Creating AppiumWincore driver session...');
       const [sessionId, caps] = await super.createSession(w3cCaps);
+      this.webviewDiscoveryFailures = 0;
       if (caps.logFile !== undefined && caps.logFile !== false) {
         try {
           this._logFileMirror = attachLogFileMirror(this.log as unknown as Record<string, unknown>, caps.logFile);

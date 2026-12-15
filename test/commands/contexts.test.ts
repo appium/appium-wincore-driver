@@ -6,11 +6,13 @@ import * as support from 'appium/support.js';
 
 import {
   assertCalled,
+  assertCalledTimes,
   assertCalledWith,
   assertNotCalled,
   calls,
   clearCalls,
   mockModule,
+  queueRejected,
   queueResolved,
 } from '../helpers/mock.js';
 
@@ -78,6 +80,7 @@ function createMockDriver(capsOverrides: Record<string, unknown> = {}): any {
     proxyCommand: null,
     currentContext: null,
     webviewDevtoolsPort: 10900,
+    webviewDiscoveryFailures: 0,
     log: {debug: mock.fn(), info: mock.fn(), warn: mock.fn()},
     isFeatureEnabled: mock.fn((_name: string) => false),
     getCurrentContext: contexts.getCurrentContext,
@@ -165,6 +168,100 @@ describe('getWebViewDetails', () => {
     const result = await contexts.getWebViewDetails.call(driver);
     assert.deepEqual(result.info, MOCK_VERSION_RESPONSE);
     assert.deepEqual(result.pages, MOCK_PAGES);
+  });
+
+  describe('when the DevTools endpoint does not answer', () => {
+    const debugMessages = (driver: any): string[] => calls(driver.log.debug).map(([msg]) => String(msg));
+    const failedPoll = (driver: any) => {
+      const err = new Error('ECONNREFUSED');
+      queueRejected(mockedCdpRequest, err, err);
+      return driver.getContexts();
+    };
+
+    it('logs why each CDP request failed', async () => {
+      queueRejected(
+        mockedCdpRequest,
+        Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:10900'), {code: 'ECONNREFUSED'}),
+        new Error('Request timed out'),
+      );
+      const driver = createMockDriver();
+      await contexts.getWebViewDetails.call(driver);
+      const messages = debugMessages(driver);
+      assert.ok(
+        messages.includes('CDP request to localhost:10900/json/version failed: connect ECONNREFUSED 127.0.0.1:10900'),
+        messages.join('\n'),
+      );
+      assert.ok(
+        messages.includes('CDP request to localhost:10900/json/list failed: Request timed out'),
+        messages.join('\n'),
+      );
+    });
+
+    it('lists every address Node tried for localhost', async () => {
+      const aggregate = new AggregateError(
+        [
+          Object.assign(new Error('connect ECONNREFUSED ::1:10900'), {code: 'ECONNREFUSED'}),
+          Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:10900'), {code: 'ECONNREFUSED'}),
+        ],
+        '',
+      );
+      queueRejected(mockedCdpRequest, aggregate, aggregate);
+      const driver = createMockDriver();
+      await contexts.getWebViewDetails.call(driver);
+      assert.ok(
+        debugMessages(driver).includes(
+          'CDP request to localhost:10900/json/version failed: ' +
+            'connect ECONNREFUSED ::1:10900; connect ECONNREFUSED 127.0.0.1:10900',
+        ),
+      );
+    });
+
+    it('falls back to the error code when the message is empty', async () => {
+      const err = Object.assign(new Error(''), {code: 'ECONNRESET'});
+      queueRejected(mockedCdpRequest, err, err);
+      const driver = createMockDriver();
+      await contexts.getWebViewDetails.call(driver);
+      assert.ok(debugMessages(driver).includes('CDP request to localhost:10900/json/version failed: ECONNRESET'));
+    });
+
+    it('waits for three consecutive failures and logs the hint only once per session', async () => {
+      const driver = createMockDriver();
+      await failedPoll(driver);
+      await failedPoll(driver);
+      assertNotCalled(driver.log.info);
+
+      await failedPoll(driver);
+      assertCalledTimes(driver.log.info, 1);
+      const [[hint]] = calls(driver.log.info);
+      assert.match(hint, /localhost:10900/);
+      assert.match(hint, /not have created a webview yet/);
+      assert.match(hint, /--remote-debugging-port=10900/);
+      assert.match(hint, /For WebView2/);
+      assert.match(hint, /WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS/);
+      assert.match(hint, /Runtime 150.*elevated/);
+
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await driver.getContexts();
+      for (let i = 0; i < 3; i++) {
+        await failedPoll(driver);
+      }
+      assertCalledTimes(driver.log.info, 1);
+    });
+
+    it('resets the failure count when either endpoint responds, even with no pages', async () => {
+      const driver = createMockDriver();
+      for (const response of [
+        [MOCK_VERSION_RESPONSE, undefined],
+        [undefined, []],
+      ]) {
+        await failedPoll(driver);
+        await failedPoll(driver);
+        queueResolved(mockedCdpRequest, ...response);
+        await driver.getContexts();
+      }
+      await failedPoll(driver);
+      assertNotCalled(driver.log.info);
+    });
   });
 });
 
