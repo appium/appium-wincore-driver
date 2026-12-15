@@ -37,7 +37,7 @@ public static class XPathCommands
         bool multiple = p.TryGetProperty("multiple", out var m) && m.ValueKind == JsonValueKind.True;
 
         string? contextElementId = null;
-        if (p.TryGetProperty("contextElementId", out var ctxProp) && ctxProp.ValueKind == JsonValueKind.String)
+        if (p.TryGetProperty(FindCommands.ContextElementIdKey, out var ctxProp) && ctxProp.ValueKind == JsonValueKind.String)
         {
             contextElementId = ctxProp.GetString();
         }
