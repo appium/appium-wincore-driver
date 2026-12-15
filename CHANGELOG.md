@@ -1,3 +1,9 @@
+## [6.2.2](https://github.com/appium/appium-wincore-driver/compare/v6.2.1...v6.2.2) (2026-12-15)
+
+### Miscellaneous Chores
+
+* add an architecture model and baseline checked by archward ([#183](https://github.com/appium/appium-wincore-driver/issues/183)) ([9ebf9a4](https://github.com/appium/appium-wincore-driver/commit/9ebf9a4b6f5f24a73721db99b41e2f5985310ec8))
+
 ## [6.2.1](https://github.com/appium/appium-wincore-driver/compare/v6.2.0...v6.2.1) (2026-12-15)
 
 ### Miscellaneous Chores
