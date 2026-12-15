@@ -28,6 +28,9 @@ jobs:
     - name: Lint
       run: npm run lint
 
+    - name: Check the architecture
+      run: npm run arch:check
+
     - name: Format check
       run: npm run format:check
 

@@ -4,7 +4,7 @@ import {spawn} from 'node:child_process';
 import {fs, net, util} from 'appium/support.js';
 import {waitForCondition} from 'asyncbox';
 
-import type {AppiumWincoreDriver} from '../driver.js';
+import type {FfmpegHost} from '../utils/index.js';
 import {getBundledFfmpegPath} from '../utils/index.js';
 
 const RETRY_PAUSE = 300;
@@ -66,7 +66,7 @@ export async function uploadRecordedMedia(
 }
 
 export class ScreenRecorder {
-  private _driver: AppiumWincoreDriver;
+  private _driver: FfmpegHost;
   private _videoPath: string;
   private _process: ChildProcessWithoutNullStreams | null = null;
   private _fps: number;
@@ -82,7 +82,7 @@ export class ScreenRecorder {
    * @param driver - The owning driver instance, used for logging.
    * @param opts - Recording options (fps, time limit, encoder preset, cursor/click capture, etc).
    */
-  constructor(videoPath: string, driver: AppiumWincoreDriver, opts: ScreenRecorderOptions = {}) {
+  constructor(videoPath: string, driver: FfmpegHost, opts: ScreenRecorderOptions = {}) {
     this._driver = driver;
     this._videoPath = videoPath;
     this._fps = opts.fps && opts.fps > 0 ? opts.fps : DEFAULT_FPS;

@@ -1,13 +1,13 @@
 import http from 'node:http';
 
-import type {AppiumWincoreDriver} from '../driver.js';
+import type {AppiumLogger} from '@appium/types';
 
 /**
  * Sends a GET request to a Chrome DevTools Protocol HTTP endpoint and parses the JSON response.
  * Rejects on connection errors, timeouts and invalid JSON. Call with `this` bound to the driver to log.
  */
 export async function cdpRequest<T = unknown>(
-  this: AppiumWincoreDriver | undefined,
+  this: {log: AppiumLogger} | undefined,
   {host, port, endpoint, timeout},
 ): Promise<T> {
   if (this?.log) {

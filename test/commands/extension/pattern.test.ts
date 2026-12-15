@@ -6,7 +6,7 @@ import {describe, it} from 'node:test';
 
 import {W3C_ELEMENT_KEY, errors} from 'appium/driver.js';
 
-import {createMockDriver, MOCK_ELEMENT} from '../../fixtures/driver.js';
+import {createMockDriver as createBaseMockDriver, MOCK_ELEMENT} from '../../fixtures/driver.js';
 import {mockCommonModules} from '../../helpers/common.js';
 import {assertCalledWith, calls, queueRejected} from '../../helpers/mock.js';
 import {createUser32Mock, mockUser32} from '../../helpers/user32.js';
@@ -33,6 +33,11 @@ const {
   patternGetValue,
   focusElement,
 } = await import('../../../lib/commands/extension.js');
+const {click} = await import('../../../lib/commands/element.js');
+
+// The focus fallback calls `this.click`, which the real driver has mixed in
+const createMockDriver = (overrides: Parameters<typeof createBaseMockDriver>[0] = {}) =>
+  createBaseMockDriver({click, ...overrides} as any);
 
 const ELEMENT_ID = MOCK_ELEMENT[W3C_ELEMENT_KEY];
 

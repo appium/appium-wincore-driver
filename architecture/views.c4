@@ -1,0 +1,6 @@
+views {
+  view components of appium-wincore-driver {
+    title 'Components of appium-wincore-driver'
+    include appium-wincore-driver.*
+  }
+}

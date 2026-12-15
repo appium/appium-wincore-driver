@@ -1,6 +1,7 @@
 import type {
   DefaultCreateSessionResult,
   Element,
+  ExecuteMethodMap,
   ExternalDriver,
   InitialOpts,
   RouteMatcher,
@@ -12,9 +13,19 @@ import type {Chromedriver} from 'appium-chromedriver';
 import {BaseDriver, errors, isErrorType} from 'appium/driver.js';
 import {system} from 'appium/support.js';
 
+import * as actions from './commands/actions.js';
+import * as app from './commands/app.js';
+import * as contexts from './commands/contexts.js';
+import * as device from './commands/device.js';
+import * as element from './commands/element.js';
+import * as executeMethods from './commands/execute-methods.js';
+import * as extension from './commands/extension.js';
 import {locateElements} from './commands/find-via.js';
-import commands from './commands/index.js';
+import * as ieSession from './commands/ie-session.js';
+import * as native from './commands/native.js';
 import type {ScreenRecorder} from './commands/screen-recorder.js';
+import * as serverSession from './commands/server-session.js';
+import * as systemCommands from './commands/system.js';
 import {MODULE_NAME} from './constants.js';
 import type {WincoreDriverConstraints} from './constraints.js';
 import {UI_AUTOMATION_DRIVER_CONSTRAINTS} from './constraints.js';
@@ -72,8 +83,33 @@ function capToString(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
+const commands = {
+  ...actions,
+  ...serverSession,
+  ...ieSession,
+  ...element,
+  ...extension,
+  ...executeMethods,
+  ...systemCommands,
+  ...device,
+  ...app,
+  ...contexts,
+  ...native,
+  // add the rest of the commands here
+};
+
+type Commands = {
+  [key in keyof typeof commands]: (typeof commands)[key];
+};
+
+// The commands are mixed into the class (bound per instance in the constructor)
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- the commands are mixed in per instance
+export interface AppiumWincoreDriver extends Commands {}
+
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- the commands are mixed in per instance
 export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, StringRecord> {
-  static executeMethodMap = executeMethodMap;
+  // Compile-time check that every execute method maps to a command of this class
+  static executeMethodMap = executeMethodMap satisfies ExecuteMethodMap<AppiumWincoreDriver>;
 
   serverClient?: WincoreServerClient;
   mouseButtonsDown: Set<number> = new Set();

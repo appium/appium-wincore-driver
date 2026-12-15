@@ -1,24 +1,29 @@
 import path from 'node:path';
 
+import type {AppiumLogger} from '@appium/types';
 import {errors} from 'appium/driver.js';
 import {fs, zip, node, tempDir} from 'appium/support.js';
 
 import {MODULE_NAME} from '../constants.js';
-import type {AppiumWincoreDriver} from '../driver.js';
 
 const FFMPEG_IDLE_TIMEOUT_MS = 30_000;
 const FFMPEG_RELEASE_URL = 'https://api.github.com/repos/GyanD/codexffmpeg/releases/latest';
 const FFMPEG_ARCHIVE_SUFFIX = 'full_build.zip';
 const FFMPEG_HINT = 'Set the ffmpegExecutablePath capability to use a local ffmpeg instead.';
 
-type Log = AppiumWincoreDriver['log'];
+type Log = AppiumLogger;
+/** The part of the driver needed here (keeps utils independent of the driver class). */
+export interface FfmpegHost {
+  caps: {ffmpegExecutablePath?: string};
+  log: Log;
+}
 type ReleaseAsset = {name: string; browser_download_url: string};
 
 /**
  * Resolves the ffmpeg executable path for screen recording: the `ffmpegExecutablePath` capability if set,
  * else the copy bundled in the module root, else downloads the latest release there. No system PATH fallback.
  */
-export async function getBundledFfmpegPath(driver: AppiumWincoreDriver): Promise<string> {
+export async function getBundledFfmpegPath(driver: FfmpegHost): Promise<string> {
   const customPath = driver.caps.ffmpegExecutablePath;
   if (customPath) {
     if (!(await fs.exists(customPath))) {

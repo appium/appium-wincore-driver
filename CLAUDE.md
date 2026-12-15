@@ -63,7 +63,7 @@ Low-level mouse and keyboard events use native Windows API bindings in `lib/wina
 
 ### Driver Commands
 
-All driver commands live in `lib/commands/` and are mixed into the driver class via `lib/commands/index.ts`. Key files:
+All driver commands live in `lib/commands/` and are mixed into the driver class in `lib/driver.ts`. Key files:
 
 - `actions.ts` — mouse, keyboard, wheel via W3C ActionSequence
 - `element.ts` — element finding and attribute retrieval
@@ -72,6 +72,18 @@ All driver commands live in `lib/commands/` and are mixed into the driver class 
 - `native.ts` — MSAA fallback tree walk for legacy controls with no UIA children
 - `server-session.ts` — session-level root element / server lifecycle
 - `screen-recorder.ts` — FFmpeg-based recording
+
+### Architecture model
+
+`architecture/*.c4` is the source of truth for the component boundaries of `lib`. CI runs
+`npm run arch:check` ([`@appium/archward`](https://www.npmjs.com/package/@appium/archward)).
+
+- Before adding or moving code, find the owning component (`metadata.paths`) and respect its allowed dependencies. New files must be covered by a component's `paths`.
+- Fix a failing check by changing the code. Do not add edges to the model or entries to `baseline.json` to make it pass, unless the new dependency is intended; then update the `.c4` files in the same change and explain why in the PR description.
+- Expected exception: a new command module that takes the driver class (`AppiumWincoreDriver`) as the type of `this` and is mixed in by `driver.ts` creates a type-only cycle with `driver.ts`. Baseline it (`npm run arch:baseline`) with the reason the neighbouring entries use. Any other new cycle is a real problem to fix in the code.
+- Remove `baseline.json` entries when you fix the violation they cover (`npm run arch:baseline` rewrites it; run `npm run format` afterwards).
+- Keep component descriptions and the paths they own in sync with the code.
+- `npm run arch:preview` opens the diagrams. Agents can query the model directly: `npx likec4 mcp architecture`.
 
 ### ESM
 

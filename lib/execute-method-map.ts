@@ -1,14 +1,10 @@
-import type {ExecuteMethodMap} from '@appium/types';
-
-import type {AppiumWincoreDriver} from './driver.js';
-
 /**
  * Standard Appium execute-method descriptors for the `windows:` commands, so they're
  * discoverable by Appium tooling (Appium Inspector, doc generators, typed clients).
  * Kept alongside (not replacing) the legacy `windows:` + `EXTENSION_COMMANDS` dispatch
  * in `lib/commands/extension.ts` for backwards compatibility.
  */
-export const executeMethodMap: ExecuteMethodMap<AppiumWincoreDriver> = {
+export const executeMethodMap = {
   'windows: getPageSource': {command: 'emGetPageSource', params: {optional: ['elementId']}},
   'windows: cacheRequest': {
     command: 'emCacheRequest',
@@ -106,4 +102,4 @@ export const executeMethodMap: ExecuteMethodMap<AppiumWincoreDriver> = {
   'windows: getPerfMetrics': {command: 'windowsGetPerfMetrics'},
   'windows: resetPerfMetrics': {command: 'windowsResetPerfMetrics'},
   'windows: getNativeChildren': {command: 'emGetNativeChildren', params: {required: ['elementId']}},
-};
+} as const;

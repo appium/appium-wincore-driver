@@ -12,42 +12,6 @@ import {errors, W3C_ELEMENT_KEY} from 'appium/driver.js';
 
 import type {ClickType} from '../constants.js';
 import type {AppiumWincoreDriver} from '../driver.js';
-import {
-  patternInvoke,
-  patternExpand,
-  patternCollapse,
-  patternIsMultiple,
-  patternScrollIntoView,
-  patternGetSelectedItem,
-  patternGetAllSelectedItems,
-  patternAddToSelection,
-  patternRemoveFromSelection,
-  patternSelect,
-  selectFromCombobox,
-  patternToggle,
-  patternSetValue,
-  patternGetValue,
-  patternMaximize,
-  patternMinimize,
-  patternRestore,
-  patternClose,
-  focusElement,
-  windowsGetDeviceTime,
-  windowsSwitchToWindowByTitle,
-  setClipboardFromBase64,
-  deleteFile,
-  deleteFolder,
-  executeKeys,
-  executeClick,
-  executeHover,
-  executeScroll,
-  executeClickAndDrag,
-  startRecordingScreen,
-  stopRecordingScreen,
-  pushCacheRequest,
-  executeGetDpiScale,
-} from './extension.js';
-import {executeGetNativeChildren} from './native.js';
 
 function toElement(elementId: string): Element {
   return {[W3C_ELEMENT_KEY]: elementId} as Element;
@@ -72,7 +36,7 @@ export async function emGetPageSource(this: AppiumWincoreDriver, elementId?: str
  * @returns Resolves once the Invoke pattern has been triggered.
  */
 export async function emInvoke(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternInvoke.call(this, toElement(elementId));
+  return await this.patternInvoke(toElement(elementId));
 }
 
 /**
@@ -81,7 +45,7 @@ export async function emInvoke(this: AppiumWincoreDriver, elementId: string): Pr
  * @returns Resolves once the Expand/Collapse pattern's Expand has been triggered.
  */
 export async function emExpand(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternExpand.call(this, toElement(elementId));
+  return await this.patternExpand(toElement(elementId));
 }
 
 /**
@@ -90,7 +54,7 @@ export async function emExpand(this: AppiumWincoreDriver, elementId: string): Pr
  * @returns Resolves once the Expand/Collapse pattern's Collapse has been triggered.
  */
 export async function emCollapse(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternCollapse.call(this, toElement(elementId));
+  return await this.patternCollapse(toElement(elementId));
 }
 
 /**
@@ -99,7 +63,7 @@ export async function emCollapse(this: AppiumWincoreDriver, elementId: string): 
  * @returns True if the element's Selection pattern allows multiple selection.
  */
 export async function emIsMultiple(this: AppiumWincoreDriver, elementId: string): Promise<boolean> {
-  return await patternIsMultiple.call(this, toElement(elementId));
+  return await this.patternIsMultiple(toElement(elementId));
 }
 
 /**
@@ -108,7 +72,7 @@ export async function emIsMultiple(this: AppiumWincoreDriver, elementId: string)
  * @returns Resolves once the ScrollItem pattern has been triggered.
  */
 export async function emScrollIntoView(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternScrollIntoView.call(this, toElement(elementId));
+  return await this.patternScrollIntoView(toElement(elementId));
 }
 
 /**
@@ -117,7 +81,7 @@ export async function emScrollIntoView(this: AppiumWincoreDriver, elementId: str
  * @returns The currently selected element.
  */
 export async function emSelectedItem(this: AppiumWincoreDriver, elementId: string): Promise<Element> {
-  return await patternGetSelectedItem.call(this, toElement(elementId));
+  return await this.patternGetSelectedItem(toElement(elementId));
 }
 
 /**
@@ -126,7 +90,7 @@ export async function emSelectedItem(this: AppiumWincoreDriver, elementId: strin
  * @returns All currently selected elements.
  */
 export async function emAllSelectedItems(this: AppiumWincoreDriver, elementId: string): Promise<Element[]> {
-  return await patternGetAllSelectedItems.call(this, toElement(elementId));
+  return await this.patternGetAllSelectedItems(toElement(elementId));
 }
 
 /**
@@ -135,7 +99,7 @@ export async function emAllSelectedItems(this: AppiumWincoreDriver, elementId: s
  * @returns Resolves once the SelectionItem pattern's AddToSelection has been triggered.
  */
 export async function emAddToSelection(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternAddToSelection.call(this, toElement(elementId));
+  return await this.patternAddToSelection(toElement(elementId));
 }
 
 /**
@@ -144,7 +108,7 @@ export async function emAddToSelection(this: AppiumWincoreDriver, elementId: str
  * @returns Resolves once the SelectionItem pattern's RemoveFromSelection has been triggered.
  */
 export async function emRemoveFromSelection(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternRemoveFromSelection.call(this, toElement(elementId));
+  return await this.patternRemoveFromSelection(toElement(elementId));
 }
 
 /**
@@ -153,7 +117,7 @@ export async function emRemoveFromSelection(this: AppiumWincoreDriver, elementId
  * @returns Resolves once the SelectionItem pattern's Select has been triggered.
  */
 export async function emSelect(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternSelect.call(this, toElement(elementId));
+  return await this.patternSelect(toElement(elementId));
 }
 
 /**
@@ -163,7 +127,7 @@ export async function emSelect(this: AppiumWincoreDriver, elementId: string): Pr
  * @returns Resolves once the entry has been selected.
  */
 export async function emSelectFromCombobox(this: AppiumWincoreDriver, elementId: string, value: string): Promise<void> {
-  return await selectFromCombobox.call(this, {elementId, value});
+  return await this.selectFromCombobox({elementId, value});
 }
 
 /**
@@ -172,7 +136,7 @@ export async function emSelectFromCombobox(this: AppiumWincoreDriver, elementId:
  * @returns Resolves once the Toggle pattern has been triggered.
  */
 export async function emToggle(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternToggle.call(this, toElement(elementId));
+  return await this.patternToggle(toElement(elementId));
 }
 
 /**
@@ -181,7 +145,7 @@ export async function emToggle(this: AppiumWincoreDriver, elementId: string): Pr
  * @returns The element's value.
  */
 export async function emGetValue(this: AppiumWincoreDriver, elementId: string): Promise<string> {
-  return await patternGetValue.call(this, toElement(elementId));
+  return await this.patternGetValue(toElement(elementId));
 }
 
 /**
@@ -190,7 +154,7 @@ export async function emGetValue(this: AppiumWincoreDriver, elementId: string): 
  * @returns Resolves once the Window pattern's Maximize has been triggered.
  */
 export async function emMaximize(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternMaximize.call(this, toElement(elementId));
+  return await this.patternMaximize(toElement(elementId));
 }
 
 /**
@@ -199,7 +163,7 @@ export async function emMaximize(this: AppiumWincoreDriver, elementId: string): 
  * @returns Resolves once the Window pattern's Minimize has been triggered.
  */
 export async function emMinimize(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternMinimize.call(this, toElement(elementId));
+  return await this.patternMinimize(toElement(elementId));
 }
 
 /**
@@ -208,7 +172,7 @@ export async function emMinimize(this: AppiumWincoreDriver, elementId: string): 
  * @returns Resolves once the Window pattern's Restore has been triggered.
  */
 export async function emRestore(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternRestore.call(this, toElement(elementId));
+  return await this.patternRestore(toElement(elementId));
 }
 
 /**
@@ -217,7 +181,7 @@ export async function emRestore(this: AppiumWincoreDriver, elementId: string): P
  * @returns Resolves once the Window pattern's Close has been triggered.
  */
 export async function emClose(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await patternClose.call(this, toElement(elementId));
+  return await this.patternClose(toElement(elementId));
 }
 
 /**
@@ -226,7 +190,7 @@ export async function emClose(this: AppiumWincoreDriver, elementId: string): Pro
  * @returns Resolves once focus has been set.
  */
 export async function emSetFocus(this: AppiumWincoreDriver, elementId: string): Promise<void> {
-  return await focusElement.call(this, toElement(elementId));
+  return await this.focusElement(toElement(elementId));
 }
 
 /**
@@ -235,7 +199,7 @@ export async function emSetFocus(this: AppiumWincoreDriver, elementId: string): 
  * @returns The MSAA accessible tree rooted at the element.
  */
 export async function emGetNativeChildren(this: AppiumWincoreDriver, elementId: string) {
-  return await executeGetNativeChildren.call(this, toElement(elementId));
+  return await this.executeGetNativeChildren(toElement(elementId));
 }
 
 // --- Element + value ---
@@ -247,7 +211,7 @@ export async function emGetNativeChildren(this: AppiumWincoreDriver, elementId: 
  * @returns Resolves once the value has been set.
  */
 export async function emSetValue(this: AppiumWincoreDriver, elementId: string, value: string): Promise<void> {
-  return await patternSetValue.call(this, toElement(elementId), value);
+  return await this.patternSetValue(toElement(elementId), value);
 }
 
 // --- Flat optional-field objects ---
@@ -265,7 +229,7 @@ export async function emCacheRequest(
   treeFilter?: string,
   automationElementMode?: string,
 ): Promise<void> {
-  return await pushCacheRequest.call(this, {treeScope, treeFilter, automationElementMode});
+  return await this.pushCacheRequest({treeScope, treeFilter, automationElementMode});
 }
 
 /**
@@ -279,7 +243,7 @@ export async function emGetDeviceTime(
   format?: string,
   formatSyntax?: string,
 ): Promise<string> {
-  return await windowsGetDeviceTime.call(this, {format, formatSyntax});
+  return await this.windowsGetDeviceTime({format, formatSyntax});
 }
 
 /**
@@ -293,7 +257,7 @@ export async function emSwitchToWindowByTitle(
   title?: string,
   exact?: boolean,
 ): Promise<void> {
-  return await windowsSwitchToWindowByTitle.call(this, {title, exact});
+  return await this.windowsSwitchToWindowByTitle({title, exact});
 }
 
 /**
@@ -307,7 +271,7 @@ export async function emSetClipboard(
   b64Content: string,
   contentType?: string,
 ): Promise<string> {
-  return await setClipboardFromBase64.call(this, {b64Content, contentType: contentType as any});
+  return await this.setClipboardFromBase64({b64Content, contentType: contentType as any});
 }
 
 /**
@@ -316,7 +280,7 @@ export async function emSetClipboard(
  * @returns Resolves once the file has been deleted.
  */
 export async function emDeleteFile(this: AppiumWincoreDriver, path: string): Promise<void> {
-  return await deleteFile.call(this, {path});
+  return await this.deleteFile({path});
 }
 
 /**
@@ -326,7 +290,7 @@ export async function emDeleteFile(this: AppiumWincoreDriver, path: string): Pro
  * @returns Resolves once the folder has been deleted.
  */
 export async function emDeleteFolder(this: AppiumWincoreDriver, path: string, recursive?: boolean): Promise<void> {
-  return await deleteFolder.call(this, {path, recursive});
+  return await this.deleteFolder({path, recursive});
 }
 
 /**
@@ -336,7 +300,7 @@ export async function emDeleteFolder(this: AppiumWincoreDriver, path: string, re
  * @returns Resolves once the key actions have been sent.
  */
 export async function emKeys(this: AppiumWincoreDriver, actions: any, forceUnicode?: boolean) {
-  return await executeKeys.call(this, {actions, forceUnicode: forceUnicode ?? false});
+  return await this.executeKeys({actions, forceUnicode: forceUnicode ?? false});
 }
 
 /**
@@ -362,7 +326,7 @@ export async function emClick(
   times?: number,
   interClickDelayMs?: number,
 ) {
-  return await executeClick.call(this, {elementId, x, y, button, modifierKeys, durationMs, times, interClickDelayMs});
+  return await this.executeClick({elementId, x, y, button, modifierKeys, durationMs, times, interClickDelayMs});
 }
 
 /**
@@ -388,7 +352,7 @@ export async function emHover(
   modifierKeys?: ('shift' | 'ctrl' | 'alt' | 'win') | ('shift' | 'ctrl' | 'alt' | 'win')[],
   durationMs?: number,
 ) {
-  return await executeHover.call(this, {
+  return await this.executeHover({
     startElementId,
     startX,
     startY,
@@ -419,7 +383,7 @@ export async function emScroll(
   deltaY?: number,
   modifierKeys?: ('shift' | 'ctrl' | 'alt' | 'win') | ('shift' | 'ctrl' | 'alt' | 'win')[],
 ) {
-  return await executeScroll.call(this, {elementId, x, y, deltaX, deltaY, modifierKeys});
+  return await this.executeScroll({elementId, x, y, deltaX, deltaY, modifierKeys});
 }
 
 /**
@@ -447,7 +411,7 @@ export async function emClickAndDrag(
   durationMs?: number,
   button?: ClickType,
 ) {
-  return await executeClickAndDrag.call(this, {
+  return await this.executeClickAndDrag({
     startElementId,
     startX,
     startY,
@@ -485,7 +449,7 @@ export async function emStartRecordingScreen(
   audioInput?: string,
   forceRestart?: boolean,
 ): Promise<void> {
-  return await startRecordingScreen.call(this, {
+  return await this.startRecordingScreen({
     outputPath,
     timeLimit,
     videoFps,
@@ -519,7 +483,7 @@ export async function emStopRecordingScreen(
   fileFieldName?: string,
   formFields?: Array<[string, string]> | Record<string, string>,
 ): Promise<string> {
-  return await stopRecordingScreen.call(this, {remotePath, user, pass, method, headers, fileFieldName, formFields});
+  return await this.stopRecordingScreen({remotePath, user, pass, method, headers, fileFieldName, formFields});
 }
 
 /**
@@ -527,7 +491,7 @@ export async function emStopRecordingScreen(
  * @returns The current display's DPI scaling factor.
  */
 export async function emGetDpiScale(this: AppiumWincoreDriver): Promise<number> {
-  return executeGetDpiScale.call(this);
+  return this.executeGetDpiScale();
 }
 
 /** Server result of `elementAtPoint`. */

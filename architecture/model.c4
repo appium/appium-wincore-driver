@@ -1,0 +1,90 @@
+// Architecture of appium-wincore-driver.
+// Each component owns the files in `metadata.paths`; each `a -> b` below ALLOWS a to import b.
+model {
+  appium-wincore-driver = container 'appium-wincore-driver' {
+    driver = component 'driver.ts' {
+      description 'The AppiumWincoreDriver class: session lifecycle and capabilities, with the commands mixed in.'
+      metadata { paths 'lib/driver.ts' }
+    }
+    commands = component 'commands' {
+      description 'The driver commands (actions, elements, apps, contexts, screen recording, ...), written as functions bound to the driver instance.'
+      metadata { paths 'lib/commands/**' }
+    }
+    server = component 'server' {
+      description 'The client of the WincoreServer.exe process: JSON-RPC protocol and condition builders.'
+      metadata { paths 'lib/server/**' }
+    }
+    uia-selector = component 'uia-selector' {
+      description 'Parses the -windows uiautomation selector syntax into UIA conditions.'
+      metadata { paths 'lib/uia-selector/**' }
+    }
+    css = component 'css' {
+      description 'Converts CSS selectors to UIA locators.'
+      metadata { paths 'lib/css/**' }
+    }
+    xpath = component 'xpath' {
+      description 'The XPath client shim: forwards the expression to the server for evaluation.'
+      metadata { paths 'lib/xpath/**' }
+    }
+    ie = component 'ie' {
+      description 'Internet Explorer bridge session.'
+      metadata { paths 'lib/ie/**' }
+    }
+    winapi = component 'winapi' {
+      description 'Raw input synthesis through user32 and kernel32 (FFI).'
+      metadata { paths 'lib/winapi/**' }
+    }
+    utils = component 'utils' {
+      description 'Generic helpers (validation, CDP, ffmpeg, log files, versions). Knows nothing about the driver class.'
+      metadata { paths 'lib/utils/**' }
+    }
+    constants = component 'constants.ts' {
+      description 'Shared constants.'
+      metadata { paths 'lib/constants.ts' }
+    }
+    constraints = component 'constraints.ts' {
+      description 'Capability constraints of the driver and the types derived from them.'
+      metadata { paths 'lib/constraints.ts' }
+    }
+    execute-method-map = component 'execute-method-map.ts' {
+      description 'The windows: execute methods and their parameters.'
+      metadata { paths 'lib/execute-method-map.ts' }
+    }
+    types = component 'types.ts' {
+      description 'Shared driver types.'
+      metadata { paths 'lib/types.ts' }
+    }
+    index = component 'index.ts' {
+      description 'The public entry point: exports the driver class.'
+      metadata { paths 'lib/index.ts' }
+    }
+  }
+
+  appium-wincore-driver.commands -> appium-wincore-driver.constants
+  appium-wincore-driver.commands -> appium-wincore-driver.driver
+  appium-wincore-driver.commands -> appium-wincore-driver.ie
+  appium-wincore-driver.commands -> appium-wincore-driver.server
+  appium-wincore-driver.commands -> appium-wincore-driver.types
+  appium-wincore-driver.commands -> appium-wincore-driver.uia-selector
+  appium-wincore-driver.commands -> appium-wincore-driver.utils
+  appium-wincore-driver.commands -> appium-wincore-driver.winapi
+  appium-wincore-driver.commands -> appium-wincore-driver.xpath
+  appium-wincore-driver.constants -> appium-wincore-driver.types
+  appium-wincore-driver.css -> appium-wincore-driver.uia-selector
+  appium-wincore-driver.driver -> appium-wincore-driver.commands
+  appium-wincore-driver.driver -> appium-wincore-driver.constants
+  appium-wincore-driver.driver -> appium-wincore-driver.constraints
+  appium-wincore-driver.driver -> appium-wincore-driver.css
+  appium-wincore-driver.driver -> appium-wincore-driver.execute-method-map
+  appium-wincore-driver.driver -> appium-wincore-driver.ie
+  appium-wincore-driver.driver -> appium-wincore-driver.server
+  appium-wincore-driver.driver -> appium-wincore-driver.utils
+  appium-wincore-driver.ie -> appium-wincore-driver.constants
+  appium-wincore-driver.index -> appium-wincore-driver.driver
+  appium-wincore-driver.uia-selector -> appium-wincore-driver.server
+  appium-wincore-driver.uia-selector -> appium-wincore-driver.types
+  appium-wincore-driver.utils -> appium-wincore-driver.constants
+  appium-wincore-driver.winapi -> appium-wincore-driver.constants
+  appium-wincore-driver.winapi -> appium-wincore-driver.types
+  appium-wincore-driver.winapi -> appium-wincore-driver.utils
+}
