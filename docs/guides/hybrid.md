@@ -162,7 +162,7 @@ driver passes in `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` never reaches WebView2,
 `NATIVE_APP` is listed. This is the default on GitHub-hosted Windows runners. The command line of
 the `msedgewebview2.exe` processes then has no `--remote-debugging-port` switch.
 
-Any of the following works:
+The following approaches can be used to avoid this issue:
 
 * Run the Appium server without elevation.
 * Let the app pass the port itself, for example in a test build, and provide the same port in
