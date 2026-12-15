@@ -1,3 +1,9 @@
+## [6.2.1](https://github.com/appium/appium-wincore-driver/compare/v6.2.0...v6.2.1) (2026-12-15)
+
+### Miscellaneous Chores
+
+* declare the install script policy of the dependencies ([#184](https://github.com/appium/appium-wincore-driver/issues/184)) ([e14c7a9](https://github.com/appium/appium-wincore-driver/commit/e14c7a984f2c481d1879f94b34a7bf0fcae2dca8))
+
 ## [6.2.0](https://github.com/appium/appium-wincore-driver/compare/v6.1.1...v6.2.0) (2026-12-09)
 
 ### Features
