@@ -146,7 +146,7 @@ public class ProcessIntegrityTests
 
         var element = new FakeElement();
         element.Fake.Members["get_CurrentProcessId"] = _ => Environment.ProcessId;
-        state.ElementTable["other-process"] = element.Element;
+        state.ElementTable.Register("other-process", element.Element);
         Assert.Equal(denied.Message, Message("expandElement", new { elementId = "other-process" }));
         Assert.Equal(denied.Message, Message("findElements", new { contextElementId = "other-process" }));
         Assert.Equal(denied.Message, Message("evaluateXPath", new { contextElementId = "other-process" }));

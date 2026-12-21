@@ -14,7 +14,7 @@ public class SessionState : ISessionContext
     // through this object.
     public readonly IUIAutomation Automation = Uia3Factory.Create();
 
-    public Dictionary<string, IUIAutomationElement> ElementTable { get; } = new();
+    public ElementTable ElementTable { get; } = new();
     public IUIAutomationElement? RootElement { get; private set; }
     public IUIAutomationCacheRequest? CacheRequest { get; set; }
     public IUIAutomationTreeWalker? TreeWalker { get; set; }
@@ -81,6 +81,13 @@ public class SessionState : ISessionContext
         return warning;
     }
 
+    /// <summary>Everything to report with the next response, or null.</summary>
+    internal string? TakeWarnings()
+    {
+        var warnings = string.Join(" ", new[] { TakeIntegrityWarning(), ElementTable.TakeWarning() }.OfType<string>());
+        return warnings.Length > 0 ? warnings : null;
+    }
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindow(IntPtr hWnd);
@@ -134,11 +141,7 @@ public class SessionState : ISessionContext
             ? Guid.NewGuid().ToString()
             : string.Join(".", runtimeId);
 
-        if (!ElementTable.ContainsKey(id))
-        {
-            ElementTable[id] = element;
-        }
-
+        ElementTable.Register(id, element);
         return id;
     }
 
@@ -150,8 +153,7 @@ public class SessionState : ISessionContext
             var id = runtimeId == null || runtimeId.Length == 0
                 ? Guid.NewGuid().ToString()
                 : string.Join(".", runtimeId);
-            if (!ElementTable.ContainsKey(id))
-                ElementTable[id] = element;
+            ElementTable.Register(id, element);
             return id;
         }
         catch
@@ -167,7 +169,7 @@ public class SessionState : ISessionContext
             return element;
         }
 
-        throw new KeyNotFoundException($"Element with ID '{elementId}' not found in element table.");
+        throw new UnknownElementException($"Element with ID '{elementId}' not found in element table.");
     }
 
     public IUIAutomationElement GetRootOrThrow()

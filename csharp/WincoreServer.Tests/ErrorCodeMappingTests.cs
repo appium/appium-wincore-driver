@@ -51,6 +51,7 @@ public class ErrorCodeMappingTests
     public static IEnumerable<object[]> ExistingMappings() => new[]
     {
         new object[] { new KeyNotFoundException(), ErrorCodes.ElementNotFound },
+        new object[] { new UnknownElementException("evicted"), ErrorCodes.ElementNotAvailable },
         new object[] { new ArgumentException("bad"), ErrorCodes.InvalidArgument },
         new object[] { new NotSupportedException(), ErrorCodes.PatternNotSupported },
         new object[] { new InvalidOperationException("Pattern not supported"), ErrorCodes.PatternNotSupported },

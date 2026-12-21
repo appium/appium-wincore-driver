@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import {beforeEach, describe, it, mock} from 'node:test';
 
+import {errors} from 'appium/driver.js';
+
 import {createMockDriver} from '../../fixtures/driver.js';
 import {
   assertCalled,
@@ -125,6 +127,22 @@ describe('executeClick', () => {
     const {mouseMoveAbsolute} = await import('../../../lib/winapi/user32.js');
     await executeClick.call(driver, {elementId: '1.2.3.4.5'});
     assertCalledWith(mouseMoveAbsolute, 60, 45, 0); // center of rect
+  });
+
+  it('reports an unknown id as stale when it cannot be found again', async () => {
+    const driver = createMockDriver() as any;
+    driver.caps = {};
+    queueResolved(driver.sendCommand, false, null);
+    await assert.rejects(executeClick.call(driver, {elementId: '1.2.3'}), errors.StaleElementReferenceError);
+  });
+
+  it('does not search again for an unknown id that is not a RuntimeId', async () => {
+    const driver = createMockDriver() as any;
+    driver.caps = {};
+    queueResolved(driver.sendCommand, false);
+    const elementId = '3f2b8c1a-9d4e-4f7a-b2c6-1e5a7d9c0b34';
+    await assert.rejects(executeClick.call(driver, {elementId}), errors.StaleElementReferenceError);
+    assert.equal(driver.sendCommand.mock.callCount(), 1);
   });
 });
 

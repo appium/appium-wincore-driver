@@ -198,7 +198,7 @@ public static class FindCommands
             catch { return false; }
         }
 
-        return state.ElementTable.ContainsKey(elementId);
+        return state.ElementTable.TryGetValue(elementId, out _);
     }
 
     // --- Ancestor / Following / Preceding via TreeWalker ---
