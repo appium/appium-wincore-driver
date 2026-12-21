@@ -188,6 +188,13 @@ public class CommandDispatcher
         // Handlers run inline on the request-loop STA thread. UIA3 RPC calls
         // don't deadlock the way the UIA1 managed wrapper did, so we don't need
         // per-command worker threads or timeouts.
-        return handler(state, parameters);
+        try
+        {
+            return handler(state, parameters);
+        }
+        finally
+        {
+            state.ElementTable.Trim();
+        }
     }
 }

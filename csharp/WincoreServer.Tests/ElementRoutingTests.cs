@@ -96,7 +96,7 @@ public class ElementRoutingTests
         child.Properties[UIA.ControlTypePropertyId] = UIA.ButtonControlTypeId;
         child.Properties[UIA.RuntimeIdPropertyId] = new[] { 42, 1, 2 };
         child.Properties[UIA.BoundingRectanglePropertyId] = new double[] { 445, 277, 80, 30 };
-        _state.ElementTable["42.1.2"] = child.Element;
+        _state.ElementTable.Register("42.1.2", child.Element);
 
         var doc = new XmlDocument();
         doc.LoadXml(Assert.IsType<string>(Execute("getPageSource", """{"elementId":"42.1.2"}""")));

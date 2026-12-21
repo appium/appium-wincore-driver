@@ -14,7 +14,7 @@ public class SessionState : ISessionContext
     // through this object.
     public readonly IUIAutomation Automation = Uia3Factory.Create();
 
-    public Dictionary<string, IUIAutomationElement> ElementTable { get; } = new();
+    public ElementTable ElementTable { get; } = new();
     public IUIAutomationElement? RootElement { get; private set; }
     public IUIAutomationCacheRequest? CacheRequest { get; set; }
     public IUIAutomationTreeWalker? TreeWalker { get; set; }
@@ -134,11 +134,7 @@ public class SessionState : ISessionContext
             ? Guid.NewGuid().ToString()
             : string.Join(".", runtimeId);
 
-        if (!ElementTable.ContainsKey(id))
-        {
-            ElementTable[id] = element;
-        }
-
+        ElementTable.Register(id, element);
         return id;
     }
 
@@ -150,8 +146,7 @@ public class SessionState : ISessionContext
             var id = runtimeId == null || runtimeId.Length == 0
                 ? Guid.NewGuid().ToString()
                 : string.Join(".", runtimeId);
-            if (!ElementTable.ContainsKey(id))
-                ElementTable[id] = element;
+            ElementTable.Register(id, element);
             return id;
         }
         catch
