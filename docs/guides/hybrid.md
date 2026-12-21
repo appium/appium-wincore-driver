@@ -23,7 +23,8 @@ port. How this port is set depends on the application:
 
 * **WebView2 apps launched by the driver**: no additional configuration is needed. The driver
   selects a free port and passes it to the app through the `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`
-  environment variable.
+  environment variable. WebView2 Runtime 150 and later ignores this variable when the app runs
+  elevated; see [No web views in an elevated session](#no-web-views-in-an-elevated-session).
 
     ```json
     {
@@ -149,6 +150,55 @@ guide, or to the [Microsoft Edge WebDriver](https://developer.microsoft.com/en-u
 download page.
 
 ## Troubleshooting
+
+### No web views in an elevated session
+
+Since WebView2 Runtime 150, a WebView2 app that runs elevated (as administrator, with a High
+integrity level) ignores the `WEBVIEW2_*` environment variables and the `HKCU` WebView2 policies.
+Only the `HKLM` policies and the arguments that the app passes through the WebView2 API are applied
+([MicrosoftEdge/WebView2Feedback#5640](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5640)).
+Apps launched by an elevated Appium server inherit its elevation, so the debugging port that the
+driver passes in `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` never reaches WebView2, and only
+`NATIVE_APP` is listed. This is the default on GitHub-hosted Windows runners. The command line of
+the `msedgewebview2.exe` processes then has no `--remote-debugging-port` switch.
+
+The following approaches can be used to avoid this issue:
+
+* Run the Appium server without elevation.
+* Let the app pass the port itself, for example in a test build, and provide the same port in
+  [`appium:webviewDevtoolsPort`](../reference/capabilities.md#webviewdevtoolsport):
+
+    ```csharp
+    var options = new CoreWebView2EnvironmentOptions("--remote-debugging-port=9222");
+    var environment = await CoreWebView2Environment.CreateAsync(null, null, options);
+    await webView.EnsureCoreWebView2Async(environment);
+    ```
+
+* Set the port in the `HKLM` policy for the app's executable name, and provide the same port in
+  [`appium:webviewDevtoolsPort`](../reference/capabilities.md#webviewdevtoolsport). The policy
+  persists across reboots and applies to every instance of that executable for all users on the
+  machine, so create the key only if missing and remove the entry when the tests are done:
+
+    ```powershell
+    $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+    if (-not (Test-Path $key)) { New-Item $key | Out-Null }
+    New-ItemProperty -Path $key -Name 'YourApp.exe' -Value '--remote-debugging-port=9222'
+    ```
+
+    `New-ItemProperty` fails if a `YourApp.exe` value already exists instead of overwriting it;
+    if one is already set, record its previous value and restore it afterwards rather than deleting
+    it. Otherwise, to clean up afterwards:
+
+    ```powershell
+    $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+    Remove-ItemProperty -Path $key -Name 'YourApp.exe'
+    ```
+
+Because the app is running elevated, both workarounds that keep elevation expose an unauthenticated
+debugging endpoint on a fixed, guessable port (`9222`) of a High-integrity process. Any unprivileged
+local process or user can connect and run script inside the elevated app (the privilege-escalation
+path that WebView2 Runtime 150 blocks by default). Only enable this on single-user, disposable test
+machines, not on shared CI or development hosts.
 
 ### Downloading
 

@@ -14,6 +14,7 @@ import {cdpRequest, resolveChromeDriverVersion} from '../utils/index.js';
 const NATIVE_APP = 'NATIVE_APP';
 const WEBVIEW = 'WEBVIEW';
 const WEBVIEW_BASE = `${WEBVIEW}_`;
+const WEBVIEW_HINT_THRESHOLD = 3;
 
 /**
  * Gets the name of the currently active context (`NATIVE_APP` or a `WEBVIEW_<id>` handle).
@@ -215,16 +216,45 @@ export async function getWebViewDetails(this: AppiumWincoreDriver, waitForWebvie
 
   const port = (this.webviewDevtoolsPort ??= this.caps.webviewDevtoolsPort ?? null);
 
-  const info = await (
-    cdpRequest.call(this, {host, port, endpoint: '/json/version', timeout: 10000}) as Promise<CDPVersionResponse>
-  ).catch(() => undefined);
-  const pages = await (
-    cdpRequest.call(this, {host, port, endpoint: '/json/list', timeout: 10000}) as Promise<CDPListResponse>
-  ).catch(() => undefined);
+  const request = async <T>(endpoint: string): Promise<T | undefined> => {
+    try {
+      return await cdpRequest.call(this, {host, port, endpoint, timeout: 10000});
+    } catch (err) {
+      this.log.debug(`CDP request to ${host}:${port}${endpoint} failed: ${describeCdpError(err)}`);
+    }
+  };
+  const info = await request<CDPVersionResponse>('/json/version');
+  const pages = await request<CDPListResponse>('/json/list');
 
-  const webViewDetails: WebViewDetails = {info, pages};
+  // A webview may still be starting. Stop counting once the session has logged the hint.
+  if (this.webviewDiscoveryFailures < WEBVIEW_HINT_THRESHOLD) {
+    if (info !== undefined || pages !== undefined) {
+      this.webviewDiscoveryFailures = 0;
+    } else if (++this.webviewDiscoveryFailures === WEBVIEW_HINT_THRESHOLD) {
+      this.log.info(
+        `No DevTools endpoint answered on ${host}:${port}. The app may not have created a webview yet. ` +
+          `Check that the browser or webview started with --remote-debugging-port=${port}. ` +
+          'For WebView2, the driver sets WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS only for apps it launches. ' +
+          'WebView2 Runtime 150 and later ignores this variable in elevated apps. See the hybrid guide.',
+      );
+    }
+  }
+  return {info, pages};
+}
 
-  return webViewDetails;
+/**
+ * Formats a CDP request failure for logging. Connection errors carry the code and the
+ * address that was tried (e.g. `ECONNREFUSED 127.0.0.1:9222`); when Node tries several
+ * addresses for `localhost`, the individual errors are listed.
+ */
+function describeCdpError(err: unknown): string {
+  if (err instanceof AggregateError && err.errors.length > 0) {
+    return err.errors.map(describeCdpError).join('; ');
+  }
+  if (err instanceof Error) {
+    return err.message || ((err as NodeJS.ErrnoException).code ?? err.name);
+  }
+  return String(err);
 }
 
 const CDN_ENV_VARS = {
