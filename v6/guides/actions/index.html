@@ -147,7 +147,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#tick-ordering" class="md-skip">
+        <a href="#input-to-an-elevated-application" class="md-skip">
           Skip to content
         </a>
       
@@ -1568,6 +1568,41 @@
 
 <!-- Table of contents item -->
 <li class="md-nav__item">
+  <a href="#input-to-an-elevated-application" class="md-nav__link">
+    <span class="md-ellipsis"> Input to an elevated application </span>
+  </a>
+
+  <!-- Table of contents list -->
+  
+</li>
+      
+        <!--
+  Copyright (c) 2016-2024 Martin Donath <martin.donath@squidfunk.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to
+  deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+  sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+-->
+
+<!-- modified from https://raw.githubusercontent.com/squidfunk/mkdocs-material/master/src/templates/partials/toc-item.html
+     for the purpose of not showing all heading objects in the TOC -->
+
+<!-- Table of contents item -->
+<li class="md-nav__item">
   <a href="#tick-ordering" class="md-nav__link">
     <span class="md-ellipsis"> Tick ordering </span>
   </a>
@@ -1923,6 +1958,41 @@
 
 <!-- Table of contents item -->
 <li class="md-nav__item">
+  <a href="#input-to-an-elevated-application" class="md-nav__link">
+    <span class="md-ellipsis"> Input to an elevated application </span>
+  </a>
+
+  <!-- Table of contents list -->
+  
+</li>
+      
+        <!--
+  Copyright (c) 2016-2024 Martin Donath <martin.donath@squidfunk.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to
+  deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+  sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+-->
+
+<!-- modified from https://raw.githubusercontent.com/squidfunk/mkdocs-material/master/src/templates/partials/toc-item.html
+     for the purpose of not showing all heading objects in the TOC -->
+
+<!-- Table of contents item -->
+<li class="md-nav__item">
   <a href="#tick-ordering" class="md-nav__link">
     <span class="md-ellipsis"> Tick ordering </span>
   </a>
@@ -2175,6 +2245,23 @@
 <p>The driver implements the W3C WebDriver Actions API. Supported input
 source types: <code>pointer</code> (mouse only; touch/pen not supported), <code>key</code>,
 <code>wheel</code>, and <code>none</code>.</p>
+<h2 id="input-to-an-elevated-application">Input to an elevated application<a class="headerlink" href="#input-to-an-elevated-application" title="Permanent link">&para;</a></h2>
+<p>Windows can discard mouse and keyboard input from a process running at a lower
+integrity level than the target. The window may still be visible in page source.
+When WinCore attaches to a window owned by a higher-integrity process, it writes
+a warning to the Appium server log at <code>warn</code> level. If a click, keystroke, or
+W3C action returns successfully but has no effect, check the server log entry
+from when the window was attached.
+With UIAccess, the warning applies to High and System targets above the
+server's own integrity level. If Windows denies the integrity query, a server
+running below High reports that the target may be elevated or owned by
+another account.</p>
+<p>On an access-denied error, a command on a native UI Automation element checks
+the process that owns that element. A search started at an element or session
+root reports the integrity of that search context when available. A global
+focused-element lookup can fail before a target is known and reports the
+original error. If the target was started as administrator, relaunch it
+normally when possible, or run Appium at the same integrity level when required.</p>
 <h2 id="tick-ordering">Tick ordering<a class="headerlink" href="#tick-ordering" title="Permanent link">&para;</a></h2>
 <p>Actions are processed tick by tick. All actions at the same tick index
 across input sources run simultaneously (<code>Promise.all</code>). Ticks advance
@@ -2294,7 +2381,7 @@ release any held keys or mouse buttons.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="November 16, 2026 15:12:03 UTC"><span class="timeago" datetime="2026-11-16T15:12:03+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="November 16, 2026 15:12:03 UTC">2026-11-16</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="December 21, 2026 14:43:37 UTC"><span class="timeago" datetime="2026-12-21T14:43:37+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 21, 2026 14:43:37 UTC">2026-12-21</span>
   </span>
 
     
