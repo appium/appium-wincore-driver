@@ -1,3 +1,10 @@
+## [6.2.3](https://github.com/appium/appium-wincore-driver/compare/v6.2.2...v6.2.3) (2026-12-21)
+
+### Bug Fixes
+
+* **contexts:** explain why WebView2 discovery fails, incl. elevated sessions ([#182](https://github.com/appium/appium-wincore-driver/issues/182)) ([b0e2e17](https://github.com/appium/appium-wincore-driver/commit/b0e2e1750e259d1747346ee74ea13fd249e69726)), closes [MicrosoftEdge/WebView2Feedback#5640](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5640) [#179](https://github.com/appium/appium-wincore-driver/issues/179)
+* explain blocked input when the target window has higher integrity ([#176](https://github.com/appium/appium-wincore-driver/issues/176)) ([dfb8340](https://github.com/appium/appium-wincore-driver/commit/dfb834039f76582f556663c0fadceabee11bd11e))
+
 ## [6.2.2](https://github.com/appium/appium-wincore-driver/compare/v6.2.1...v6.2.2) (2026-12-15)
 
 ### Miscellaneous Chores
