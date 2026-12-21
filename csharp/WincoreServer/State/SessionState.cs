@@ -169,7 +169,7 @@ public class SessionState : ISessionContext
             return element;
         }
 
-        throw new KeyNotFoundException($"Element with ID '{elementId}' not found in element table.");
+        throw new UnknownElementException($"Element with ID '{elementId}' not found in element table.");
     }
 
     public IUIAutomationElement GetRootOrThrow()

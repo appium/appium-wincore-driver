@@ -3,6 +3,7 @@ using System.Xml;
 using Wincore.ServerSdk;
 using WincoreServer.Commands;
 using WincoreServer.Plugins;
+using WincoreServer.Protocol;
 using WincoreServer.Server;
 using WincoreServer.State;
 using WincoreServer.Uia3;
@@ -111,7 +112,7 @@ public class ElementRoutingTests
     [Fact]
     public void GetPageSource_UnknownIdDoesNotFallBackToTheWholeWindow()
     {
-        Assert.Throws<KeyNotFoundException>(() =>
+        Assert.Throws<UnknownElementException>(() =>
             Execute("getPageSource", """{"elementId":"42.1.2"}"""));
         Assert.Equal("<DummyRoot></DummyRoot>", Execute("getPageSource", "{}"));
     }
@@ -162,9 +163,9 @@ public class ElementRoutingTests
     }
 
     [Fact]
-    public void UnknownUiaElementId_ThrowsKeyNotFound()
+    public void UnknownUiaElementId_ThrowsUnknownElement()
     {
-        Assert.Throws<KeyNotFoundException>(() =>
+        Assert.Throws<UnknownElementException>(() =>
             Execute("collapseElement", """{"elementId":"42.1.2"}"""));
         Assert.Empty(_fake.Calls);
     }

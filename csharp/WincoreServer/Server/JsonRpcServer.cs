@@ -228,6 +228,7 @@ public class JsonRpcServer
         InvalidSelectorException => ErrorCodes.InvalidSelector,
         InvalidElementStateException => ErrorCodes.InvalidElementState,
         ElementNotInteractableException => ErrorCodes.ElementNotInteractable,
+        UnknownElementException => ErrorCodes.ElementNotAvailable,
         KeyNotFoundException => ErrorCodes.ElementNotFound,
         ArgumentException => ErrorCodes.InvalidArgument,
         NotSupportedException => ErrorCodes.PatternNotSupported,

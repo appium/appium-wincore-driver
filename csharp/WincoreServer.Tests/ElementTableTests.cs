@@ -14,12 +14,20 @@ public class ElementTableTests
         _table.Trim();
     }
 
+    private void Use(string id)
+    {
+        Assert.True(_table.TryGetValue(id, out _));
+        _table.Trim();
+    }
+
     private string[] Ids() => _table.Select(e => e.Key).ToArray();
 
     [Fact]
-    public void EvictsLeastRecentlyRegisteredIds()
+    public void EvictsLeastRecentlyUsedResponses()
     {
-        Request("a", "b", "c");
+        Request("a");
+        Request("b");
+        Request("c");
         Request("d", "e");
 
         Assert.Equal(["c", "d", "e"], Ids());
@@ -28,9 +36,11 @@ public class ElementTableTests
     [Fact]
     public void UsedAndRefoundIds_AreKept()
     {
-        Request("a", "b", "c");
+        Request("a");
+        Request("b");
+        Request("c");
 
-        Assert.True(_table.TryGetValue("a", out _));
+        Use("a");
         Request("b");
         Request("d");
 
@@ -38,32 +48,81 @@ public class ElementTableTests
     }
 
     [Fact]
-    public void ResponseLargerThanCapacity_KeepsAllItsIds()
-    {
-        Request("old");
-        Request("a", "b", "c", "d", "e");
-
-        Assert.Equal(["a", "b", "c", "d", "e"], Ids());
-    }
-
-    [Fact]
-    public void RequestWithoutNewIds_DoesNotShrinkAnOversizedResponse()
-    {
-        Request("a", "b", "c", "d", "e");
-
-        Assert.True(_table.TryGetValue("a", out _));
-        _table.Trim();
-
-        Assert.Equal(5, _table.Count);
-    }
-
-    [Fact]
-    public void RefoundIdsInAResponse_AreNotEvicted()
+    public void EvictsTheEndOfAResponseFirst()
     {
         Request("a", "b", "c");
-        Request("d", "e", "f", "a");
+        Request("d");
 
-        Assert.Equal(["d", "e", "f", "a"], Ids());
+        Assert.Equal(["a", "b", "d"], Ids());
+    }
+
+    [Fact]
+    public void ChildFindsWhileIteratingAList_DoNotEvictTheRestOfIt()
+    {
+        var table = new ElementTable(capacity: 6);
+        string[] rows = ["r0", "r1", "r2", "r3"];
+        foreach (var row in rows) table.Register(row, new FakeElement().Element);
+        table.Trim();
+
+        foreach (var row in rows)
+        {
+            Assert.True(table.TryGetValue(row, out _));
+            table.Register($"{row}-x", new FakeElement().Element);
+            table.Register($"{row}-y", new FakeElement().Element);
+            table.Trim();
+        }
+
+        Assert.All(rows, row => Assert.True(table.ContainsKey(row)));
+        Assert.Equal(6, table.Count);
+    }
+
+    [Fact]
+    public void RequestKeepsTheIdsItUsed()
+    {
+        Request("container");
+
+        Assert.True(_table.TryGetValue("container", out _));
+        Request("a", "b", "c");
+
+        Assert.True(_table.ContainsKey("container"));
+    }
+
+    [Fact]
+    public void OversizedResponse_IsKeptThroughLaterRequests()
+    {
+        Request("a", "b", "c", "d", "e");
+
+        Request("f");
+        Request("g", "h", "i");
+        Request("j");
+
+        Assert.Equal(["a", "b", "c", "d", "e"], Ids().Where(id => string.CompareOrdinal(id, "f") < 0));
+        Assert.Equal(8, _table.Count);
+    }
+
+    [Fact]
+    public void NewerOversizedResponse_ReplacesTheOlderOne()
+    {
+        Request("a", "b", "c", "d");
+        Request("e", "f", "g", "h");
+
+        Assert.Equal(["a", "b", "c", "e", "f", "g", "h"], Ids());
+        Request("i");
+
+        Assert.Equal(["e", "f", "g", "h", "i"], Ids().Where(id => string.CompareOrdinal(id, "e") >= 0));
+        Assert.Equal(7, _table.Count);
+    }
+
+    [Fact]
+    public void RequestWithoutNewIds_EvictsNothing()
+    {
+        Request("a", "b", "c", "d");
+        Request("e", "f", "g", "h");
+        var held = _table.Count;
+
+        Request("a");
+
+        Assert.Equal(held, _table.Count);
     }
 
     [Fact]
@@ -96,7 +155,7 @@ public class ElementTableTests
         new CommandDispatcher().Execute("checkRootElementNotNull", state, null);
 
         Assert.Equal(ElementTable.DefaultCapacity, state.ElementTable.Count);
-        Assert.False(state.ElementTable.ContainsKey("0"));
+        Assert.False(state.ElementTable.ContainsKey($"{ElementTable.DefaultCapacity - 1}"));
     }
 
     [Fact]

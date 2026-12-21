@@ -5,83 +5,95 @@ using WincoreServer.Uia3;
 namespace WincoreServer.State;
 
 /// <summary>
-/// Element ids handed out to the client, bounded by evicting the least recently used ones.
-/// An evicted id behaves like an unknown one. Enumeration does not count as use.
+/// Element ids handed out to the client, bounded by evicting the least recently used responses.
+/// An evicted id behaves like an unknown one. Call <see cref="Trim"/> once per request.
 /// </summary>
 public sealed class ElementTable(int capacity = ElementTable.DefaultCapacity)
     : IEnumerable<KeyValuePair<string, IUIAutomationElement>>
 {
+    /// <summary>Ids kept, not counting the latest response that is larger than this on its own.</summary>
     public const int DefaultCapacity = 10_000;
+
+    // Ids of one request, used and evicted together: a client iterating a list keeps all of it.
+    private sealed class Response
+    {
+        public Response() => Node = new LinkedListNode<Response>(this);
+
+        public LinkedListNode<Response> Node { get; }
+        public LinkedList<string> Ids { get; } = new();
+        public long UsedBy { get; set; }
+    }
 
     private sealed class Entry
     {
-        public required string Id { get; init; }
         public required IUIAutomationElement Element { get; init; }
-        public long Batch { get; set; }
+        public required LinkedListNode<string> Id { get; init; }
+        public required Response Response { get; set; }
     }
 
-    private readonly Dictionary<string, LinkedListNode<Entry>> _nodes = new();
+    private readonly Dictionary<string, Entry> _entries = new();
     // Least recently used first.
-    private readonly LinkedList<Entry> _usage = new();
-    private long _batch = 1;
-    private int _batchSize;
+    private readonly LinkedList<Response> _responses = new();
+    private Response? _current;
+    private Response? _oversized;
+    private long _request = 1;
+    private bool _added;
     private string? _warning;
 
-    public int Count => _nodes.Count;
+    /// <summary>Number of ids held.</summary>
+    public int Count => _entries.Count;
 
-    /// <summary>Adds the id, keeping the element already stored under it, and marks it as used.</summary>
+    /// <summary>
+    /// Adds the id to the current response, keeping the element already stored under it.
+    /// </summary>
     public void Register(string id, IUIAutomationElement element)
     {
-        if (_nodes.TryGetValue(id, out var node))
+        _current ??= new Response();
+        if (!_entries.TryGetValue(id, out var entry))
         {
-            Touch(node);
+            var node = _current.Ids.AddLast(id);
+            _entries.Add(id, new Entry { Element = element, Id = node, Response = _current });
+            _added = true;
         }
-        else
+        else if (entry.Response != _current)
         {
-            node = _usage.AddLast(new Entry { Id = id, Element = element });
-            _nodes.Add(id, node);
+            MoveToCurrent(entry);
         }
-        if (node.Value.Batch != _batch)
-        {
-            node.Value.Batch = _batch;
-            _batchSize++;
-        }
+        Use(_current);
     }
 
+    /// <summary>Gets the element and marks its whole response as used.</summary>
     public bool TryGetValue(string id, [MaybeNullWhen(false)] out IUIAutomationElement element)
     {
-        if (!_nodes.TryGetValue(id, out var node))
+        if (!_entries.TryGetValue(id, out var entry))
         {
             element = null;
             return false;
         }
-        Touch(node);
-        element = node.Value.Element;
+        Use(entry.Response);
+        element = entry.Element;
         return true;
     }
 
-    public bool ContainsKey(string id) => _nodes.ContainsKey(id);
+    /// <summary>True when the id is held. Does not count as use.</summary>
+    public bool ContainsKey(string id) => _entries.ContainsKey(id);
 
     /// <summary>
-    /// Call once per request, after all its ids are registered. Those ids are never evicted here,
-    /// even above capacity. A request that registered nothing evicts nothing, so reading one
-    /// element of an oversized response keeps the rest.
+    /// Ends the request: evicts down to capacity if it added ids. Responses it registered or used
+    /// are never evicted here, nor is the latest response larger than the capacity.
     /// </summary>
     public void Trim()
     {
-        if (_batchSize == 0) return;
-        if (_batchSize > capacity)
+        if (_current != null && _current.Ids.Count > capacity)
         {
-            _warning = $"The response holds {_batchSize} element ids, more than the limit of {capacity}. " +
-                "Later finds will evict the earliest of them; consider a narrower selector.";
+            _oversized = _current;
+            _warning = $"The response holds {_current.Ids.Count} element ids, more than the limit of {capacity}. " +
+                "They are kept until another such response replaces them; consider a narrower selector.";
         }
-        while (Count > capacity && _usage.First is { } oldest && oldest.Value.Batch != _batch)
-        {
-            _usage.RemoveFirst();
-            _nodes.Remove(oldest.Value.Id);
-        }
-        _batch++;
-        _batchSize = 0;
+        if (_added) Evict();
+        _current = null;
+        _added = false;
+        _request++;
     }
 
     /// <summary>The warning left by <see cref="Trim"/> about an oversized response, if any.</summary>
@@ -92,20 +104,58 @@ public sealed class ElementTable(int capacity = ElementTable.DefaultCapacity)
         return warning;
     }
 
+    /// <summary>Forgets all ids.</summary>
     public void Clear()
     {
-        _nodes.Clear();
-        _usage.Clear();
+        _entries.Clear();
+        _responses.Clear();
+        _current = null;
+        _oversized = null;
+        _added = false;
+        _warning = null;
     }
 
+    /// <summary>Least recently used first. Does not count as use.</summary>
     public IEnumerator<KeyValuePair<string, IUIAutomationElement>> GetEnumerator() =>
-        _usage.Select(e => KeyValuePair.Create(e.Id, e.Element)).GetEnumerator();
+        _responses.SelectMany(r => r.Ids).Select(id => KeyValuePair.Create(id, _entries[id].Element)).GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-    private void Touch(LinkedListNode<Entry> node)
+    private void Use(Response response)
     {
-        _usage.Remove(node);
-        _usage.AddLast(node);
+        response.UsedBy = _request;
+        if (response.Node.List != null) _responses.Remove(response.Node);
+        _responses.AddLast(response.Node);
+    }
+
+    private void MoveToCurrent(Entry entry)
+    {
+        var previous = entry.Response;
+        previous.Ids.Remove(entry.Id);
+        if (previous.Ids.Count == 0) _responses.Remove(previous.Node);
+        _current!.Ids.AddLast(entry.Id);
+        entry.Response = _current;
+    }
+
+    private void Evict()
+    {
+        var limit = capacity + (_oversized?.Ids.Count ?? 0);
+        var node = _responses.First;
+        while (node != null && Count > limit)
+        {
+            var response = node.Value;
+            var next = node.Next;
+            if (response.UsedBy != _request && response != _oversized)
+            {
+                // Last ids first: clients tend to iterate from the start.
+                while (Count > limit && response.Ids.Last is { } id)
+                {
+                    response.Ids.RemoveLast();
+                    _entries.Remove(id.Value);
+                }
+                if (response.Ids.Count == 0) _responses.Remove(node);
+            }
+            node = next;
+        }
     }
 }
