@@ -896,6 +896,9 @@ export async function executeKeys(
 /** Pause after each Unicode-packet keystroke. Measured in new Notepad: 5 ms and 15 ms still lost keys, 30 ms lost none in 90 runs. */
 const UNICODE_PACKET_SETTLE_MS = 30;
 
+/** Element ids made of a RuntimeId: dot-separated integers. */
+const RUNTIME_ID_PATTERN = /^-?\d+(\.-?\d+)*$/;
+
 async function getElementPos(
   driver: AppiumWincoreDriver,
   elementId: string,
@@ -904,14 +907,17 @@ async function getElementPos(
 ): Promise<[number, number]> {
   const exists = (await driver.sendCommand('lookupElement', {elementId})) as boolean;
   if (!exists) {
-    const elId = (await driver.sendCommand('findElement', {
-      scope: 'subtree',
-      condition: propertyCondition('RuntimeId', elementId.split('.').map(Number)),
-      contextElementId: null,
-    })) as string | null;
+    // An unknown id was usually evicted. Only a RuntimeId can be searched for again.
+    const elId = RUNTIME_ID_PATTERN.test(elementId)
+      ? ((await driver.sendCommand('findElement', {
+          scope: 'subtree',
+          condition: propertyCondition('RuntimeId', elementId.split('.').map(Number)),
+          contextElementId: null,
+        })) as string | null)
+      : null;
 
-    if (!elId || elId.trim() === '') {
-      throw new errors.NoSuchElementError();
+    if (!elId?.trim()) {
+      throw new errors.StaleElementReferenceError();
     }
     elementId = elId;
   }

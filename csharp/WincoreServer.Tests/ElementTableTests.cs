@@ -6,7 +6,7 @@ namespace WincoreServer.Tests;
 
 public class ElementTableTests
 {
-    private readonly ElementTable _table = new(capacity: 3);
+    private readonly ElementTable _table = new(capacity: 3, reserve: 0);
 
     private void Request(params string[] ids)
     {
@@ -59,7 +59,7 @@ public class ElementTableTests
     [Fact]
     public void ChildFindsWhileIteratingAList_DoNotEvictTheRestOfIt()
     {
-        var table = new ElementTable(capacity: 6);
+        var table = new ElementTable(capacity: 6, reserve: 0);
         string[] rows = ["r0", "r1", "r2", "r3"];
         foreach (var row in rows) table.Register(row, new FakeElement().Element);
         table.Trim();
@@ -141,6 +141,53 @@ public class ElementTableTests
         Request("d", "d", "d", "d");
 
         Assert.Null(_table.TakeWarning());
+    }
+
+    [Fact]
+    public void SingleFinds_SurviveAListThatFillsTheCapacity()
+    {
+        var table = new ElementTable(capacity: 4, reserve: 2);
+        void Add(params string[] ids)
+        {
+            foreach (var id in ids) table.Register(id, new FakeElement().Element);
+            table.Trim();
+        }
+
+        Add("r0", "r1", "r2");
+        foreach (var child in new[] { "cell", "button" })
+        {
+            Assert.True(table.TryGetValue("r0", out _));
+            Add(child);
+        }
+
+        Assert.True(table.ContainsKey("cell"));
+        Assert.True(table.ContainsKey("button"));
+    }
+
+    [Fact]
+    public void IdFoundAgainByASmallerResponse_StaysInItsList()
+    {
+        Request("a", "b");
+        Request("b");
+        Request("c");
+
+        Use("a");
+        Request("d");
+
+        Assert.Equal(["a", "b", "d"], Ids());
+    }
+
+    [Fact]
+    public void IdFoundAgainByALargerResponse_MovesToIt()
+    {
+        Request("a");
+        Request("a", "b");
+        Request("c");
+
+        Use("b");
+        Request("d");
+
+        Assert.Equal(["a", "b", "d"], Ids());
     }
 
     [Fact]
