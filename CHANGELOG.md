@@ -1,3 +1,9 @@
+## [6.2.4](https://github.com/appium/appium-wincore-driver/compare/v6.2.3...v6.2.4) (2026-12-21)
+
+### Bug Fixes
+
+* bound the size of the element table ([#186](https://github.com/appium/appium-wincore-driver/issues/186)) ([a3c21ad](https://github.com/appium/appium-wincore-driver/commit/a3c21ad752d62e9a4cea999b859628b11bc480da))
+
 ## [6.2.3](https://github.com/appium/appium-wincore-driver/compare/v6.2.2...v6.2.3) (2026-12-21)
 
 ### Bug Fixes
