@@ -17,7 +17,7 @@ namespace WincoreServer.Tests;
 /// UIA-only commands must reject it uniformly, and capabilities a provider doesn't
 /// override must fail with the SDK's default "not supported" error.
 /// </summary>
-public class ElementRoutingTests
+public sealed class ElementRoutingTests : IDisposable
 {
     private static readonly HashSet<string> ExpectedUiaOnly = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -33,6 +33,8 @@ public class ElementRoutingTests
     {
         _state.Providers.Register(_fake);
     }
+
+    public void Dispose() => _fake.Dispose();
 
     private object? Execute(string method, string json) =>
         _dispatcher.Execute(method, _state, JsonDocument.Parse(json).RootElement);
@@ -564,7 +566,7 @@ public class ElementRoutingTests
         }
         public string? GetFocusedElement(IntPtr hwnd, string windowTitle)
         {
-            Record(nameof(GetFocusedElement), hwnd.ToString());
+            Record(nameof(GetFocusedElement), hwnd.ToString(System.Globalization.CultureInfo.InvariantCulture));
             return WindowQueryThrows != null ? throw WindowQueryThrows : ForeignAnswer ? "42.7" : "fake:focused";
         }
 

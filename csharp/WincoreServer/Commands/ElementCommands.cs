@@ -93,7 +93,7 @@ public static class ElementCommands
 
     /// <summary>Programmatic name of a UIA control type ("Button"), or the numeric id when unknown.</summary>
     internal static string ControlTypeName(int controlTypeId) =>
-        ConditionBuilder.ControlTypeNameById.TryGetValue(controlTypeId, out var name) ? name : controlTypeId.ToString();
+        ConditionBuilder.ControlTypeNameById.TryGetValue(controlTypeId, out var name) ? name : controlTypeId.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Reads an element's clickable point, mirroring FlaUI's TryGetClickablePoint

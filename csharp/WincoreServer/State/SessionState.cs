@@ -12,7 +12,7 @@ public class SessionState : ISessionContext
     // One CUIAutomation instance per session. COM reference-counted by the CLR.
     // All IUIAutomationElement / IUIAutomationCondition instances we create go
     // through this object.
-    public readonly IUIAutomation Automation = Uia3Factory.Create();
+    public IUIAutomation Automation { get; } = Uia3Factory.Create();
 
     public ElementTable ElementTable { get; } = new();
     public IUIAutomationElement? RootElement { get; private set; }

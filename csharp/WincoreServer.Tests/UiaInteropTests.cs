@@ -19,7 +19,7 @@ public class UiaInteropTests
 {
     private static readonly Dictionary<string, (string Iid, string[] Vtable)> Header = new()
     {
-        ["IUIAutomationCondition"] = ("352ffba8-0973-437c-a61f-f64cafd81df9", new string[] {  }),
+        ["IUIAutomationCondition"] = ("352ffba8-0973-437c-a61f-f64cafd81df9", Array.Empty<string>()),
         ["IUIAutomationBoolCondition"] = ("1b4e1f2e-75eb-4d0b-8952-5a69988e2307", new string[] { "get_BooleanValue" }),
         ["IUIAutomationPropertyCondition"] = ("99ebf2cb-5578-4267-9ad4-afd6ea77e94b", new string[] { "get_PropertyId", "get_PropertyValue", "get_PropertyConditionFlags" }),
         ["IUIAutomationAndCondition"] = ("a7d0af36-b912-45fe-9855-091ddc174aec", new string[] { "get_ChildCount", "GetChildrenAsNativeArray", "GetChildren" }),

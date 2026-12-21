@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 
 // net481 lacks IsExternalInit — polyfill enables 'record' and 'init' setters
 namespace System.Runtime.CompilerServices { internal static class IsExternalInit { } }
 
-class Program
+static class Program
 {
     static uint WM_HTML_GETOBJECT;
     const uint SMTO_ABORTIFHUNG = 0x0002;
@@ -18,8 +19,8 @@ class Program
 
     struct ElemEntry { public dynamic El; public int JsIdx; }
     static readonly Dictionary<string, ElemEntry> _elems = new();
-    static int _elemSeq = 0;
-    static dynamic? _frameDoc = null;
+    static int _elemSeq;
+    static dynamic? _frameDoc;
 
     // Held in a static field so the GC does not collect the delegate while
     // the unmanaged EnumChildWindows call is in progress.
@@ -28,9 +29,9 @@ class Program
 
     static bool FindIEServerCallback(IntPtr hwnd, IntPtr lp)
     {
-        var buf = new StringBuilder(64);
-        GetClassName(hwnd, buf, 64);
-        if (buf.ToString() == "Internet Explorer_Server") { _ieServerFound = hwnd; return false; }
+        var buf = new char[64];
+        int len = GetClassName(hwnd, buf, buf.Length);
+        if (new string(buf, 0, len) == "Internet Explorer_Server") { _ieServerFound = hwnd; return false; }
         return true;
     }
 
@@ -83,11 +84,11 @@ class Program
         [MarshalAs(UnmanagedType.IUnknown)] out object ppvObject);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern int GetClassName(IntPtr hWnd, StringBuilder buf, int maxCount);
+    static extern int GetClassName(IntPtr hWnd, [Out] char[] buf, int maxCount);
 
     // ── Minimal JSON ────────────────────────────────────────────
 
-    record Req(int Seq, string Cmd, long Hwnd,
+    sealed record Req(int Seq, string Cmd, long Hwnd,
                string? Value, string? ElementId, string? Name,
                string? Script, string? Args);
 
@@ -98,8 +99,8 @@ class Program
     {
         seq = 0;
         var d = JsonParseFlat(json);
-        int.TryParse(Get(d, "seq"), out seq);
-        long.TryParse(Get(d, "hwnd"), out long hwnd);
+        _ = int.TryParse(Get(d, "seq"), out seq);
+        _ = long.TryParse(Get(d, "hwnd"), out long hwnd);
         return new Req(
             seq,
             Get(d, "cmd") ?? "",
@@ -219,7 +220,7 @@ class Program
                 case '\r': sb.Append("\\r");  break;
                 case '\t': sb.Append("\\t");  break;
                 default:
-                    if (c < 0x20) sb.AppendFormat("\\u{0:x4}", (int)c);
+                    if (c < 0x20) sb.AppendFormat(CultureInfo.InvariantCulture, "\\u{0:x4}", (int)c);
                     else          sb.Append(c);
                     break;
             }
@@ -685,9 +686,9 @@ class Program
         if (el == null) return ErrJson(seq, "STALE_ELEMENT_REFERENCE");
         try
         {
-            string tag  = ((string)el.tagName).ToLower();
+            string tag  = ((string)el.tagName).ToLowerInvariant();
             string type = "";
-            try { type = ((string)(el.type ?? "")).ToLower(); } catch { }
+            try { type = ((string)(el.type ?? "")).ToLowerInvariant(); } catch { }
             bool isCheckable = tag == "input" && (type == "checkbox" || type == "radio");
 
             if (!isCheckable)
@@ -749,7 +750,7 @@ class Program
         if (el == null) return ErrJson(seq, "STALE_ELEMENT_REFERENCE");
         try
         {
-            string tag = ((string)el.tagName).ToLower();
+            string tag = ((string)el.tagName).ToLowerInvariant();
             if (tag == "input" || tag == "textarea")
                 return OkJson(seq, "value", (string)el.value);
             return ErrJson(seq, "ELEMENT_NOT_INTERACTABLE");
@@ -763,7 +764,7 @@ class Program
         if (el == null) return ErrJson(seq, "STALE_ELEMENT_REFERENCE");
         try
         {
-            string tag = ((string)el.tagName).ToLower();
+            string tag = ((string)el.tagName).ToLowerInvariant();
             if (tag == "input" || tag == "textarea") { el.value = v; return OkJson(seq); }
             return ErrJson(seq, "ELEMENT_NOT_INTERACTABLE");
         }
@@ -817,12 +818,12 @@ class Program
         if (el == null) return ErrJson(seq, "STALE_ELEMENT_REFERENCE");
         try
         {
-            string tag = ((string)el.tagName).ToLower();
+            string tag = ((string)el.tagName).ToLowerInvariant();
             bool sel = false;
             if (tag == "input")
             {
                 string type = "";
-                try { type = ((string)(el.type ?? "")).ToLower(); } catch { }
+                try { type = ((string)(el.type ?? "")).ToLowerInvariant(); } catch { }
                 if (type == "checkbox" || type == "radio")
                     sel = ReadJsBool(el, jsIdx, "checked", seq);
             }

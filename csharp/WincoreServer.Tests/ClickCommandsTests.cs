@@ -286,9 +286,6 @@ public class ClickCommandsTests
         el.Fake.Members["GetClickablePoint"] = a => { a![0] = new tagPOINT { x = x, y = y }; return 1; };
 
     private static ClickPoint ResolveUia(FakeElement el, Func<IUIAutomationElement, IUIAutomationElement?>? parentOf = null)
-        => (ClickPoint)ResolveClickPoint(el, parentOf)!;
-
-    private static object? ResolveClickPoint(FakeElement el, Func<IUIAutomationElement, IUIAutomationElement?>? parentOf)
         => Resolve(new UiaClickTarget(new SessionState(), el.Element, parentOf ?? (_ => null)));
 
     [Fact]

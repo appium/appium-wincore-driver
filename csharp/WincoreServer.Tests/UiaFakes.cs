@@ -9,7 +9,9 @@ namespace WincoreServer.Tests;
 /// so tests drive the real command code without a live UI. Each fake answers by member
 /// name; anything unscripted throws, so a test sees every call it did not plan for.
 /// </summary>
+#pragma warning disable CA1852 // DispatchProxy base types must not be sealed
 internal class UiaFake : DispatchProxy
+#pragma warning restore CA1852
 {
     public Dictionary<string, Func<object?[]?, object?>> Members { get; } = new();
     public List<string> Calls { get; } = new();

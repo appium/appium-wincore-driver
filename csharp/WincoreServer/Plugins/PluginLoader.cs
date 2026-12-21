@@ -23,6 +23,8 @@ namespace WincoreServer.Plugins;
 /// </summary>
 public static class PluginLoader
 {
+    private static readonly JsonSerializerOptions ManifestOptions = new() { PropertyNameCaseInsensitive = true };
+
     private sealed record Manifest(string Entry, string Type, string SdkVersion);
 
     public static IEnumerable<IServerPlugin> LoadExternal(Action<string> log)
@@ -56,8 +58,7 @@ public static class PluginLoader
             return null;
         }
 
-        var manifest = JsonSerializer.Deserialize<Manifest>(File.ReadAllText(manifestPath),
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+        var manifest = JsonSerializer.Deserialize<Manifest>(File.ReadAllText(manifestPath), ManifestOptions)
             ?? throw new InvalidOperationException("plugin.json did not deserialize");
 
         if (SdkContract.MajorOf(manifest.SdkVersion) != hostMajor)

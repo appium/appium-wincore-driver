@@ -4,7 +4,7 @@ using WincoreServer.Protocol;
 
 namespace WincoreServer.Logging;
 
-public class SessionRecorder : IDisposable
+public sealed class SessionRecorder : IDisposable
 {
     private readonly StreamWriter _writer;
     private readonly JsonSerializerOptions _jsonOptions;

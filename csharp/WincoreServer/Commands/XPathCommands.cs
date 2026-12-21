@@ -129,7 +129,7 @@ internal sealed class UiaXmlModel
         try { v = el.GetCachedPropertyValue(pid); } catch { v = null; }
         // UIA hands VT_BOOL properties back as a boxed bool, not int — check bool first.
         if (isBool) return (v is bool b ? b : v is int i && i != 0) ? "true" : "false";
-        return v as string ?? (v is int n ? n.ToString() : "");
+        return v as string ?? (v is int n ? n.ToString(CultureInfo.InvariantCulture) : "");
     }
 
     public XmlDocument Document { get; }
@@ -254,10 +254,10 @@ internal sealed class UiaXmlModel
                 // Cached BoundingRectangle is a double[4] = [left, top, width, height].
                 if (element.GetCachedPropertyValue(UIA.BoundingRectanglePropertyId) is double[] r && r.Length == 4)
                 {
-                    xml.SetAttribute("x", ((int)r[0]).ToString());
-                    xml.SetAttribute("y", ((int)r[1]).ToString());
-                    xml.SetAttribute("width", ((int)r[2]).ToString());
-                    xml.SetAttribute("height", ((int)r[3]).ToString());
+                    xml.SetAttribute("x", ((int)r[0]).ToString(CultureInfo.InvariantCulture));
+                    xml.SetAttribute("y", ((int)r[1]).ToString(CultureInfo.InvariantCulture));
+                    xml.SetAttribute("width", ((int)r[2]).ToString(CultureInfo.InvariantCulture));
+                    xml.SetAttribute("height", ((int)r[3]).ToString(CultureInfo.InvariantCulture));
                 }
             }
             catch { }
@@ -335,10 +335,10 @@ internal sealed class UiaXmlModel
             try
             {
                 var r = element.CurrentBoundingRectangle;
-                xml.SetAttribute("x", r.left.ToString());
-                xml.SetAttribute("y", r.top.ToString());
-                xml.SetAttribute("width", (r.right - r.left).ToString());
-                xml.SetAttribute("height", (r.bottom - r.top).ToString());
+                xml.SetAttribute("x", r.left.ToString(CultureInfo.InvariantCulture));
+                xml.SetAttribute("y", r.top.ToString(CultureInfo.InvariantCulture));
+                xml.SetAttribute("width", (r.right - r.left).ToString(CultureInfo.InvariantCulture));
+                xml.SetAttribute("height", (r.bottom - r.top).ToString(CultureInfo.InvariantCulture));
             }
             catch { }
 
@@ -380,7 +380,7 @@ internal sealed class UiaXmlModel
         var v = el.GetCurrentPropertyValue(pid);
         // UIA hands VT_BOOL properties back as a boxed bool, not int — check bool first.
         if (isBool) return (v is bool b ? b : v is int i && i != 0) ? "true" : "false";
-        return v as string ?? (v is int n ? n.ToString() : "");
+        return v as string ?? (v is int n ? n.ToString(CultureInfo.InvariantCulture) : "");
     }
 
     private static string SafeName(IUIAutomationElement e)

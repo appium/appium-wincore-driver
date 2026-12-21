@@ -103,7 +103,9 @@ public interface ITreeProvider : IDisposable
 
     void Invoke(string elementId);
     void SetValue(string elementId, string value);
+#pragma warning disable CA1716 // published plugin contract, cannot rename
     void Select(string elementId);
+#pragma warning restore CA1716
     void RequestFocus(string elementId);
     void Expand(string elementId);
 

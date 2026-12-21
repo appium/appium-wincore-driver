@@ -186,7 +186,7 @@ public static class ClickCommands
         // GetCurrentPropertyValue rather than CurrentControlType: one code path for every
         // property this target reads.
         public string ControlType() =>
-            ElementCommands.ControlTypeName(Convert.ToInt32(_element.GetCurrentPropertyValue(UIA.ControlTypePropertyId)));
+            ElementCommands.ControlTypeName(Convert.ToInt32(_element.GetCurrentPropertyValue(UIA.ControlTypePropertyId), CultureInfo.InvariantCulture));
 
         public void PrepareWindow()
         {
@@ -240,7 +240,7 @@ public static class ClickCommands
 
         private static bool IsFocusablePaneOrWindow(IUIAutomationElement el)
         {
-            var type = Convert.ToInt32(el.GetCurrentPropertyValue(UIA.ControlTypePropertyId));
+            var type = Convert.ToInt32(el.GetCurrentPropertyValue(UIA.ControlTypePropertyId), CultureInfo.InvariantCulture);
             return type is UIA.PaneControlTypeId or UIA.WindowControlTypeId
                 && el.GetCurrentPropertyValue(UIA.IsKeyboardFocusablePropertyId) is true;
         }
