@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WincoreServer.Diagnostics;
 using WincoreServer.Logging;
 using WincoreServer.Protocol;
 using WincoreServer.State;
@@ -134,6 +136,7 @@ public class JsonRpcServer
             {
                 Id = request.Id,
                 Result = result,
+                Warning = _state.TakeIntegrityWarning(),
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -158,7 +161,8 @@ public class JsonRpcServer
             var errorResponse = new Response
             {
                 Id = request?.Id ?? 0,
-                Error = new ErrorInfo { Code = errorCode, Message = ex.Message },
+                Error = new ErrorInfo { Code = errorCode, Message = ErrorMessage(ex, request, _state, _dispatcher) },
+                Warning = _state.TakeIntegrityWarning(),
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -167,6 +171,49 @@ public class JsonRpcServer
             LogToStderr($"[{request?.Id}] ERROR {request?.Method}: {fullChain}");
             WriteResponse(errorResponse);
         }
+    }
+
+    internal static bool IsAccessDenied(Exception ex) =>
+        ex.HResult == unchecked((int)0x80070005) || ex is Win32Exception { NativeErrorCode: 5 } ||
+        (ex is AggregateException aggregate
+            ? aggregate.InnerExceptions.Any(IsAccessDenied)
+            : ex.InnerException != null && IsAccessDenied(ex.InnerException));
+
+    internal static string ErrorMessage(Exception ex, Request? request, SessionState state, CommandDispatcher dispatcher)
+    {
+        if (request == null || !IsAccessDenied(ex)) return ex.Message;
+        try
+        {
+            var hint = ResolveIntegrityHint(request, state, dispatcher);
+            return hint == null ? ex.Message : $"{ex.Message} {hint}";
+        }
+        catch (Exception)
+        {
+            // A stale element or inaccessible provider must not replace the original error.
+            return ex.Message;
+        }
+    }
+
+    private static string? ResolveIntegrityHint(Request request, SessionState state, CommandDispatcher dispatcher)
+    {
+        var isSearch = dispatcher.SearchContextKeys.TryGetValue(request.Method, out var contextKey);
+        if (!isSearch && !dispatcher.ElementRoutes.ContainsKey(request.Method)) return null;
+
+        string? warning;
+        if (request.Params is { ValueKind: JsonValueKind.Object } p &&
+            p.TryGetProperty(contextKey ?? ElementRoute.ElementIdKey, out var id) && id.ValueKind == JsonValueKind.String)
+        {
+            // Provider IDs and unknown UIA elements have no known native process.
+            var elementId = id.GetString()!;
+            if (state.Providers.TryResolve(elementId, out _) || !state.ElementTable.TryGetValue(elementId, out var element))
+                return null;
+            warning = ProcessIntegrity.WarningForProcess(element.CurrentProcessId);
+        }
+        else
+        {
+            warning = isSearch ? state.RootIntegrityWarning : null;
+        }
+        return isSearch && warning != null ? $"Search context: {warning}" : warning;
     }
 
     /// <summary>

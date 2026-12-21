@@ -12,18 +12,33 @@ const log = {info: mock.fn(), debug: mock.fn(), warn: mock.fn(), error: mock.fn(
 
 // Drives the client without spawning WincoreServer.exe: a fake process captures the
 // request, then the response line is fed through the same stdout buffer path.
-async function respondWith(error: {code: string; message: string}): Promise<unknown> {
+async function respondWith(error?: {code: string; message: string}, warning?: string): Promise<unknown> {
   const client = new WincoreServerClient(log);
   const written: string[] = [];
   (client as any).process = {stdin: {write: (s: string) => written.push(s)}};
   const pending = client.sendCommand('expandElement', {elementId: '1.2.3'});
   const {id} = JSON.parse(written[0]);
-  (client as any).buffer = JSON.stringify({id, error, duration_ms: 1}) + '\n';
+  const result = error ? undefined : 'element-id';
+  (client as any).buffer = JSON.stringify({id, error, warning, result, duration_ms: 1}) + '\n';
   (client as any).processBuffer();
   return pending;
 }
 
 describe('WincoreServerClient error mapping', () => {
+  it('logs an integrity warning without failing the command that attached the window', async () => {
+    const warning = 'Target process 1234 runs at a higher Windows integrity level.';
+    assert.equal(await respondWith(undefined, warning), 'element-id');
+    assert.deepEqual(log.warn.mock.calls.at(-1)?.arguments, [warning]);
+  });
+
+  it('logs the attach warning when the same response carries a WebDriver error', async () => {
+    const warning = 'Target process 1234 may be elevated.';
+    const error = await respondWith({code: 'NoSuchWindow', message: 'window closed'}, warning).catch((e) => e);
+    assert.ok(error instanceof errors.NoSuchWindowError);
+    assert.ok(error.message.includes('window closed'));
+    assert.deepEqual(log.warn.mock.calls.at(-1)?.arguments, [warning]);
+  });
+
   it('maps InvalidElementState to InvalidElementStateError', async () => {
     const err = await respondWith({code: 'InvalidElementState', message: 'expand had no effect'}).catch((e) => e);
     assert.ok(err instanceof errors.InvalidElementStateError);

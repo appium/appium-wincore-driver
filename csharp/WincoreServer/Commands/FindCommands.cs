@@ -7,6 +7,8 @@ namespace WincoreServer.Commands;
 
 public static class FindCommands
 {
+    internal const string ContextElementIdKey = "contextElementId";
+
     public static object? FindElement(SessionState state, JsonElement? parameters)
     {
         var p = parameters ?? throw new ArgumentException("Parameters required.");
@@ -15,7 +17,7 @@ public static class FindCommands
             ?? throw new ArgumentException("condition is required.");
 
         string? contextElementId = null;
-        if (p.TryGetProperty("contextElementId", out var ctxProp) && ctxProp.ValueKind == JsonValueKind.String)
+        if (p.TryGetProperty(ContextElementIdKey, out var ctxProp) && ctxProp.ValueKind == JsonValueKind.String)
         {
             contextElementId = ctxProp.GetString();
         }
@@ -92,7 +94,7 @@ public static class FindCommands
             ?? throw new ArgumentException("condition is required.");
 
         string? contextElementId = null;
-        if (p.TryGetProperty("contextElementId", out var ctxProp) && ctxProp.ValueKind == JsonValueKind.String)
+        if (p.TryGetProperty(ContextElementIdKey, out var ctxProp) && ctxProp.ValueKind == JsonValueKind.String)
         {
             contextElementId = ctxProp.GetString();
         }

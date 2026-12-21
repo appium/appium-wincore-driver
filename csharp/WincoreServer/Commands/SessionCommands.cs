@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WincoreServer.Diagnostics;
 using WincoreServer.Protocol;
 using WincoreServer.Server;
 using WincoreServer.State;
@@ -61,7 +62,7 @@ public static class SessionCommands
         }
 
         var id = state.SaveElementAndReturnId(element);
-        state.SetRoot(element);
+        AttachRoot(state, element);
         return id;
     }
 
@@ -69,8 +70,14 @@ public static class SessionCommands
     // from it by window routing, not by re-rooting on one of their element ids.
     public static object? SetRootElementFromElementId(SessionState state, IUIAutomationElement element, JsonElement parameters)
     {
-        state.SetRoot(element);
+        AttachRoot(state, element);
         return null;
+    }
+
+    private static void AttachRoot(SessionState state, IUIAutomationElement element)
+    {
+        var handle = element.CurrentNativeWindowHandle;
+        state.SetRoot(element, handle, ProcessIntegrity.WarningForRoot(element, handle));
     }
 
     public static object? CheckRootElementNotNull(SessionState state, JsonElement? parameters)
