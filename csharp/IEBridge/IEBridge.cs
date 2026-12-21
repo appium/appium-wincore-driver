@@ -687,9 +687,8 @@ static class Program
         try
         {
             string tag  = ((string)el.tagName).ToLowerInvariant();
-            string type = "";
-            try { type = ((string)(el.type ?? "")).ToLowerInvariant(); } catch { }
-            bool isCheckable = tag == "input" && (type == "checkbox" || type == "radio");
+            string type = tag == "input" ? ((string)(el.type ?? "")).ToLowerInvariant() : "";
+            bool isCheckable = type == "checkbox" || type == "radio";
 
             if (!isCheckable)
             {
@@ -822,8 +821,7 @@ static class Program
             bool sel = false;
             if (tag == "input")
             {
-                string type = "";
-                try { type = ((string)(el.type ?? "")).ToLowerInvariant(); } catch { }
+                string type = ((string)(el.type ?? "")).ToLowerInvariant();
                 if (type == "checkbox" || type == "radio")
                     sel = ReadJsBool(el, jsIdx, "checked", seq);
             }
