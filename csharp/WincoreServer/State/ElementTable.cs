@@ -23,8 +23,9 @@ public sealed class ElementTable(int capacity = ElementTable.DefaultCapacity)
     private readonly Dictionary<string, LinkedListNode<Entry>> _nodes = new();
     // Least recently used first.
     private readonly LinkedList<Entry> _usage = new();
-    private long _batch;
-    private bool _batchHasIds;
+    private long _batch = 1;
+    private int _batchSize;
+    private string? _warning;
 
     public int Count => _nodes.Count;
 
@@ -40,8 +41,11 @@ public sealed class ElementTable(int capacity = ElementTable.DefaultCapacity)
             node = _usage.AddLast(new Entry { Id = id, Element = element });
             _nodes.Add(id, node);
         }
-        node.Value.Batch = _batch;
-        _batchHasIds = true;
+        if (node.Value.Batch != _batch)
+        {
+            node.Value.Batch = _batch;
+            _batchSize++;
+        }
     }
 
     public bool TryGetValue(string id, [MaybeNullWhen(false)] out IUIAutomationElement element)
@@ -65,14 +69,27 @@ public sealed class ElementTable(int capacity = ElementTable.DefaultCapacity)
     /// </summary>
     public void Trim()
     {
-        if (!_batchHasIds) return;
+        if (_batchSize == 0) return;
+        if (_batchSize > capacity)
+        {
+            _warning = $"The response holds {_batchSize} element ids, more than the limit of {capacity}. " +
+                "Later finds will evict the earliest of them; consider a narrower selector.";
+        }
         while (Count > capacity && _usage.First is { } oldest && oldest.Value.Batch != _batch)
         {
             _usage.RemoveFirst();
             _nodes.Remove(oldest.Value.Id);
         }
         _batch++;
-        _batchHasIds = false;
+        _batchSize = 0;
+    }
+
+    /// <summary>The warning left by <see cref="Trim"/> about an oversized response, if any.</summary>
+    public string? TakeWarning()
+    {
+        var warning = _warning;
+        _warning = null;
+        return warning;
     }
 
     public void Clear()

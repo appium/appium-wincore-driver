@@ -136,7 +136,7 @@ public class JsonRpcServer
             {
                 Id = request.Id,
                 Result = result,
-                Warning = _state.TakeIntegrityWarning(),
+                Warning = _state.TakeWarnings(),
                 DurationMs = sw.ElapsedMilliseconds,
             };
 
@@ -162,7 +162,7 @@ public class JsonRpcServer
             {
                 Id = request?.Id ?? 0,
                 Error = new ErrorInfo { Code = errorCode, Message = ErrorMessage(ex, request, _state, _dispatcher) },
-                Warning = _state.TakeIntegrityWarning(),
+                Warning = _state.TakeWarnings(),
                 DurationMs = sw.ElapsedMilliseconds,
             };
 

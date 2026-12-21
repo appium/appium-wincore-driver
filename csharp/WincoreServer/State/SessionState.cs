@@ -81,6 +81,13 @@ public class SessionState : ISessionContext
         return warning;
     }
 
+    /// <summary>Everything to report with the next response, or null.</summary>
+    internal string? TakeWarnings()
+    {
+        var warnings = string.Join(" ", new[] { TakeIntegrityWarning(), ElementTable.TakeWarning() }.OfType<string>());
+        return warnings.Length > 0 ? warnings : null;
+    }
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindow(IntPtr hWnd);

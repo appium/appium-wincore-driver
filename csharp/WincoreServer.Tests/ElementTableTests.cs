@@ -67,6 +67,24 @@ public class ElementTableTests
     }
 
     [Fact]
+    public void OversizedResponse_LeavesAWarningOnce()
+    {
+        Request("a", "b", "c", "d");
+
+        Assert.Contains("4 element ids, more than the limit of 3", _table.TakeWarning());
+        Assert.Null(_table.TakeWarning());
+    }
+
+    [Fact]
+    public void ResponseWithinCapacity_LeavesNoWarning()
+    {
+        Request("a", "b", "c");
+        Request("d", "d", "d", "d");
+
+        Assert.Null(_table.TakeWarning());
+    }
+
+    [Fact]
     public void Dispatcher_TrimsAfterACommand()
     {
         var state = new SessionState();
