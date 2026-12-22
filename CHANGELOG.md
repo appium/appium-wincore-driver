@@ -1,3 +1,9 @@
+## [6.2.5](https://github.com/appium/appium-wincore-driver/compare/v6.2.4...v6.2.5) (2026-12-22)
+
+### Miscellaneous Chores
+
+* fail the C# build on any warning ([#187](https://github.com/appium/appium-wincore-driver/issues/187)) ([0ff1807](https://github.com/appium/appium-wincore-driver/commit/0ff18071b334be83d6d914f531ed059753329908))
+
 ## [6.2.4](https://github.com/appium/appium-wincore-driver/compare/v6.2.3...v6.2.4) (2026-12-21)
 
 ### Bug Fixes
