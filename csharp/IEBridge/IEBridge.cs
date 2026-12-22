@@ -680,6 +680,13 @@ static class Program
         return result;
     }
 
+    // A COM failure reading an input's type counts as "unknown", not an error.
+    static string InputType(dynamic el)
+    {
+        try { return ((string)(el.type ?? "")).ToLowerInvariant(); }
+        catch (COMException) { return ""; }
+    }
+
     static string ClickEl(int seq, string id)
     {
         var (el, jsIdx) = Resolve(id);
@@ -687,7 +694,7 @@ static class Program
         try
         {
             string tag  = ((string)el.tagName).ToLowerInvariant();
-            string type = tag == "input" ? ((string)(el.type ?? "")).ToLowerInvariant() : "";
+            string type = tag == "input" ? InputType(el) : "";
             bool isCheckable = type == "checkbox" || type == "radio";
 
             if (!isCheckable)
@@ -821,7 +828,7 @@ static class Program
             bool sel = false;
             if (tag == "input")
             {
-                string type = ((string)(el.type ?? "")).ToLowerInvariant();
+                string type = InputType(el);
                 if (type == "checkbox" || type == "radio")
                     sel = ReadJsBool(el, jsIdx, "checked", seq);
             }
