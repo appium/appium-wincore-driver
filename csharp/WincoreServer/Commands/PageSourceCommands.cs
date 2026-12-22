@@ -174,7 +174,7 @@ public static class PageSourceCommands
             if (string.IsNullOrEmpty(tagName))
             {
                 tagName = string.Concat(localizedControlType.Split(' ')
-                    .Select(w => w.Length > 0 ? char.ToUpper(w[0]) + w[1..].ToLower() : ""));
+                    .Select(w => w.Length > 0 ? char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant() : ""));
             }
             if (string.IsNullOrEmpty(tagName))
             {
@@ -215,14 +215,14 @@ public static class PageSourceCommands
             Set(newXmlElement, "LocalizedControlType", localizedControlType);
             Set(newXmlElement, "Name", CStr(element, UIA.NamePropertyId));
             Set(newXmlElement, "Orientation",
-                (CVal(element, UIA.OrientationPropertyId) is int o ? o : 0).ToString());
+                (CVal(element, UIA.OrientationPropertyId) is int o ? o : 0).ToString(CultureInfo.InvariantCulture));
             Set(newXmlElement, "ProcessId",
-                (CVal(element, UIA.ProcessIdPropertyId) is int p ? p : 0).ToString());
+                (CVal(element, UIA.ProcessIdPropertyId) is int p ? p : 0).ToString(CultureInfo.InvariantCulture));
             Set(newXmlElement, "RuntimeId", runtimeIdStr);
-            Set(newXmlElement, "x", x.ToString());
-            Set(newXmlElement, "y", y.ToString());
-            Set(newXmlElement, "width", width.ToString());
-            Set(newXmlElement, "height", height.ToString());
+            Set(newXmlElement, "x", x.ToString(CultureInfo.InvariantCulture));
+            Set(newXmlElement, "y", y.ToString(CultureInfo.InvariantCulture));
+            Set(newXmlElement, "width", width.ToString(CultureInfo.InvariantCulture));
+            Set(newXmlElement, "height", height.ToString(CultureInfo.InvariantCulture));
             StandardValues.Apply(newXmlElement, pid => CVal(element, pid),
                 StandardValues.IsPassword(() => element.GetCachedPropertyValue(UIA.IsPasswordPropertyId)),
                 CStr(element, UIA.FrameworkIdPropertyId));
@@ -237,7 +237,7 @@ public static class PageSourceCommands
                     Set(newXmlElement, "CanMinimize", (wp.CachedCanMinimize != 0).ToString());
                     Set(newXmlElement, "IsModal", (wp.CachedIsModal != 0).ToString());
                     Set(newXmlElement, "WindowVisualState", wp.CachedWindowVisualState.ToString());
-                    Set(newXmlElement, "WindowInteractionState", wp.CachedWindowInteractionState.ToString());
+                    Set(newXmlElement, "WindowInteractionState", wp.CachedWindowInteractionState.ToString(CultureInfo.InvariantCulture));
                     Set(newXmlElement, "IsTopmost", (wp.CachedIsTopmost != 0).ToString());
                 }
             }
@@ -305,7 +305,7 @@ public static class PageSourceCommands
                 tagName = string.Concat(
                     localizedControlType.Split(' ')
                         .Select(w => w.Length > 0
-                            ? char.ToUpper(w[0]) + w[1..].ToLower()
+                            ? char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()
                             : ""));
             }
             if (string.IsNullOrEmpty(tagName))
@@ -343,12 +343,12 @@ public static class PageSourceCommands
             Set(newXmlElement, "LocalizedControlType", localizedControlType);
             Set(newXmlElement, "Name", element.get_CurrentName() ?? "");
             Set(newXmlElement, "Orientation", element.CurrentOrientation.ToString());
-            Set(newXmlElement, "ProcessId", element.CurrentProcessId.ToString());
+            Set(newXmlElement, "ProcessId", element.CurrentProcessId.ToString(CultureInfo.InvariantCulture));
             Set(newXmlElement, "RuntimeId", runtimeIdStr);
-            Set(newXmlElement, "x", x.ToString());
-            Set(newXmlElement, "y", y.ToString());
-            Set(newXmlElement, "width", width.ToString());
-            Set(newXmlElement, "height", height.ToString());
+            Set(newXmlElement, "x", x.ToString(CultureInfo.InvariantCulture));
+            Set(newXmlElement, "y", y.ToString(CultureInfo.InvariantCulture));
+            Set(newXmlElement, "width", width.ToString(CultureInfo.InvariantCulture));
+            Set(newXmlElement, "height", height.ToString(CultureInfo.InvariantCulture));
             StandardValues.Apply(newXmlElement, element.GetCurrentPropertyValue,
                 StandardValues.IsPassword(() => element.GetCurrentPropertyValue(UIA.IsPasswordPropertyId)),
                 element.get_CurrentFrameworkId());
@@ -360,7 +360,7 @@ public static class PageSourceCommands
                 Set(newXmlElement, "CanMinimize", (wp.CurrentCanMinimize != 0).ToString());
                 Set(newXmlElement, "IsModal", (wp.CurrentIsModal != 0).ToString());
                 Set(newXmlElement, "WindowVisualState", wp.CurrentWindowVisualState.ToString());
-                Set(newXmlElement, "WindowInteractionState", wp.CurrentWindowInteractionState.ToString());
+                Set(newXmlElement, "WindowInteractionState", wp.CurrentWindowInteractionState.ToString(CultureInfo.InvariantCulture));
                 Set(newXmlElement, "IsTopmost", (wp.CurrentIsTopmost != 0).ToString());
             }
 

@@ -1,0 +1,12 @@
+[WincoreServer/Uia3/UIA.cs]
+# COM interop members mirror the native UIAutomation names.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.CA1716.severity = none
+
+[WincoreServer.Tests/**.cs]
+# xunit names use underscores; fakes throw the runtime exceptions they simulate.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA2201.severity = none
+# Inline expected arrays read better in asserts.
+dotnet_diagnostic.CA1861.severity = none

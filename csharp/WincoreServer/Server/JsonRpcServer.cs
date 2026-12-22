@@ -51,7 +51,7 @@ public class JsonRpcServer
         var informationalVersion = asm.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
             .FirstOrDefault()?.InformationalVersion ?? version;
-        var buildTime = File.GetLastWriteTime(Environment.ProcessPath ?? asm.Location).ToString("yyyy-MM-dd HH:mm:ss");
+        var buildTime = File.GetLastWriteTime(Environment.ProcessPath ?? AppContext.BaseDirectory).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         LogToStderr($"WincoreServer v{informationalVersion} (built {buildTime}) started. Waiting for commands...");
 
         using var reader = new StreamReader(Console.OpenStandardInput(), System.Text.Encoding.UTF8);

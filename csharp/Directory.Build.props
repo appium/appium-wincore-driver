@@ -1,0 +1,12 @@
+<Project>
+  <!-- Any compiler, analyzer or MSBuild warning fails the build; rule exceptions live in .editorconfig. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <!-- Pinned, so a newer SDK does not add rules on its own. -->
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <!-- NuGet audit advisories appear without a code change. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

@@ -13,7 +13,7 @@ namespace WincoreServer.Tests;
 /// once afterwards; an element that is gone (UIA_E_ELEMENTNOTAVAILABLE) counts as done; a
 /// timeout is not proof of success; the legacy fallbacks never run on native-UIA elements.
 /// </summary>
-public class PatternVerificationTests : IDisposable
+public sealed class PatternVerificationTests : IDisposable
 {
     private const string Native = "[pid:1, Main:Unidentified Provider (managed:MS.Internal.Automation.ElementProxy)]";
     private const int Collapsed = UIA.StateSystemCollapsed;
