@@ -221,8 +221,12 @@ public static class ProcessCommands
         using var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Failed to start PowerShell process.");
 
+        // Both streams must be read at the same time. Otherwise a script that fills the
+        // stderr pipe waits for it to be drained, while stdout is still waiting for the
+        // script to exit, and the command never returns.
+        var stderrReader = process.StandardError.ReadToEndAsync();
         var stdout = process.StandardOutput.ReadToEnd();
-        var stderr = process.StandardError.ReadToEnd();
+        var stderr = stderrReader.GetAwaiter().GetResult();
         process.WaitForExit();
 
         if (!string.IsNullOrEmpty(stderr))
