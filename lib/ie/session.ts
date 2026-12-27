@@ -29,7 +29,7 @@ export class IESession {
 
   constructor(
     private readonly hwnd: number,
-    onExit?: () => void,
+    onExit?: (reason: string) => void,
   ) {
     const exe = bridgeExePath();
     this.proc = spawn(exe, [], {
@@ -60,12 +60,18 @@ export class IESession {
       }
     });
 
-    this.proc.on('exit', () => {
+    const handleExit = (reason: string) => {
       for (const cb of this.pending.values()) {
-        cb.reject(new Error('IEBridge process exited'));
+        cb.reject(new Error(reason));
       }
       this.pending.clear();
-      onExit?.();
+      onExit?.(reason);
+    };
+    this.proc.on('exit', () => handleExit('IEBridge process exited'));
+    // An 'error' event without a listener would end the whole Appium process
+    this.proc.on('error', (e) => handleExit(`IEBridge process failed: ${e.message}`));
+    this.proc.stdin!.on('error', () => {
+      /* reported by the callback of write() */
     });
   }
 
@@ -73,7 +79,11 @@ export class IESession {
     return new Promise((resolve, reject) => {
       const seq = ++this.seq;
       this.pending.set(seq, {resolve, reject});
-      this.proc.stdin!.write(JSON.stringify({seq, cmd, hwnd: this.hwnd, ...extra}) + '\n');
+      this.proc.stdin!.write(JSON.stringify({seq, cmd, hwnd: this.hwnd, ...extra}) + '\n', (e) => {
+        if (e && this.pending.delete(seq)) {
+          reject(new Error(`Cannot send ${cmd} to IEBridge: ${e.message}`));
+        }
+      });
     });
   }
 

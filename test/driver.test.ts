@@ -67,6 +67,18 @@ describe('AppiumWincoreDriver.createSession error wrapping', () => {
     assert.equal(deleteSpy.mock.callCount(), 1);
   });
 
+  it('reports the first error if the cleanup fails too', async () => {
+    const driver = new AppiumWincoreDriver({} as InitialOpts);
+    mock.method(driver, 'startServerSession', async () => {
+      throw new errors.UnknownError('Cannot start WincoreServer');
+    });
+
+    await assert.rejects(
+      () => driver.createSession(makeCaps({'appium:postrun': {script: 'exit'}})),
+      /Cannot start WincoreServer/,
+    );
+  });
+
   it('wraps plain Error and non-Error rejections into SessionNotCreatedError', async () => {
     for (const thrown of [new Error('unexpected failure'), 'raw string failure', null]) {
       const driver = new AppiumWincoreDriver({} as InitialOpts);
