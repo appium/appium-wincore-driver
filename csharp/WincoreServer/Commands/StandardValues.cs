@@ -156,6 +156,18 @@ internal static class StandardValues
         }
     }
 
+    // Page source and XPath must agree on a tag even when UIA supplies no known control type.
+    // A colon would be interpreted as a namespace prefix, so require a local name.
+    public static string FallbackTagName(string localized)
+    {
+        var words = localized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return "Custom";
+
+        var tag = string.Concat(words.Select(w => char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()));
+        try { return XmlConvert.VerifyNCName(tag); }
+        catch (XmlException) { return "Custom"; }
+    }
+
     /// <summary>
     /// Drops characters XML 1.0 cannot carry, so a control's text cannot break the document.
     /// XML allows #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]: the

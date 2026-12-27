@@ -170,16 +170,8 @@ public static class PageSourceCommands
         {
             var controlTypeId = CVal(element, UIA.ControlTypePropertyId) is int ct ? ct : 0;
             var localizedControlType = CStr(element, UIA.LocalizedControlTypePropertyId);
-            var tagName = ConditionBuilder.ControlTypeNameById.TryGetValue(controlTypeId, out var name) ? name : "";
-            if (string.IsNullOrEmpty(tagName))
-            {
-                tagName = string.Concat(localizedControlType.Split(' ')
-                    .Select(w => w.Length > 0 ? char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant() : ""));
-            }
-            if (string.IsNullOrEmpty(tagName))
-            {
-                tagName = "Unknown";
-            }
+            var tagName = ConditionBuilder.ControlTypeNameById.GetValueOrDefault(controlTypeId)
+                ?? StandardValues.FallbackTagName(localizedControlType);
 
             var runtimeId = CVal(element, UIA.RuntimeIdPropertyId) as int[];
             var runtimeIdStr = runtimeId != null ? string.Join(".", runtimeId) : "";
@@ -294,24 +286,9 @@ public static class PageSourceCommands
         try
         {
             var controlTypeId = element.CurrentControlType;
-            var tagName = ConditionBuilder.ControlTypeNameById.TryGetValue(controlTypeId, out var name)
-                ? name
-                : "";
-
             var localizedControlType = element.get_CurrentLocalizedControlType() ?? "";
-            if (string.IsNullOrEmpty(tagName))
-            {
-                // Fallback: capitalize localized control type words.
-                tagName = string.Concat(
-                    localizedControlType.Split(' ')
-                        .Select(w => w.Length > 0
-                            ? char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()
-                            : ""));
-            }
-            if (string.IsNullOrEmpty(tagName))
-            {
-                tagName = "Unknown";
-            }
+            var tagName = ConditionBuilder.ControlTypeNameById.GetValueOrDefault(controlTypeId)
+                ?? StandardValues.FallbackTagName(localizedControlType);
 
             var runtimeId = element.GetRuntimeId();
             var runtimeIdStr = runtimeId != null ? string.Join(".", runtimeId) : "";
