@@ -88,7 +88,7 @@ public static class PageSourceCommands
     /// Builds the page-source XML from an already-cached root. Split out of
     /// <see cref="GetPageSource"/> so a null <paramref name="cachedRoot"/> — which
     /// <see cref="BuildPageSourceCached"/> would otherwise handle by silently emitting a
-    /// single bogus "Unknown" element (it treats every property read defensively so a
+    /// single bogus "Custom" element (it treats every property read defensively so a
     /// stale/absent element never crashes mid-walk) — instead throws here, where
     /// GetPageSource's catch is still listening and falls back to the live walk.
     /// </summary>

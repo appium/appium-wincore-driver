@@ -214,8 +214,9 @@ clickable point.
 
 > Example: `Button`
 
-The programmatic control type name, which is also the element's tag name. Elements whose control
-type has no standard name report `Custom`.
+The programmatic control type name. For an unmapped type, the attribute returns the numeric
+UI Automation ID as a string. The [XPath tag](./locator-strategies.md#xpath) in this case comes
+from `LocalizedControlType` and falls back to `Custom` if it cannot form a valid XML local name.
 
 ### `Culture`
 

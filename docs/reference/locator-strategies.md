@@ -162,10 +162,14 @@ even for a single-element lookup. The cost grows with the size of the subtree: a
 element on WPF, and 3 to 5 ms per element on WinForms and MSAA controls. A lookup in a window of
 3,000 elements can take 4.5 to 6 seconds.
 
-Tag names in XPath are the programmatic control type names, such as `Button`, `Edit` or `DataGrid`.
-They are case-sensitive (`//Button` matches, `//button` does not) and the same on any Windows
-display language. Elements whose control type has no standard name are tagged `Custom`. When unsure
-of the tag, match on an attribute instead: `//*[@Name="OK"]`.
+XPath tags are case-sensitive. Standard control types use the same name in every Windows display
+language, so `//Button` matches a button and `//button` does not.
+
+For an unmapped control type, page source and XPath derive the tag from
+[`LocalizedControlType`](./element-attributes.md#localizedcontroltype). For example, `split view`
+becomes `SplitView`. This tag can change with the display language. An empty or invalid XML
+local name falls back to `Custom`. If the tag varies, match a stable attribute such as
+`//*[@AutomationId="save"]`.
 
 Use string functions to match elements by part of an attribute, by a regular expression, or
 regardless of case:
