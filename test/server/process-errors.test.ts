@@ -3,6 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import * as childProcess from 'node:child_process';
+import {once} from 'node:events';
 import {writeFileSync} from 'node:fs';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -10,8 +11,11 @@ import {join} from 'node:path';
 import {describe, it, mock} from 'node:test';
 
 import {mockModule} from '../helpers/mock.js';
+import {createUser32Mock, mockUser32} from '../helpers/user32.js';
 
 const MISSING_EXE = 'no-such-dir/server.exe';
+// spawn() throws at once if the command line is too long
+const TOO_LONG_COMMAND: [string, string[]] = [process.execPath, ['x'.repeat(5_000_000)]];
 // Answers each request, and ends without an answer in the middle of a long one
 const SERVER_THAT_ENDS = `
   let input = '';
@@ -27,13 +31,17 @@ const SERVER_THAT_ENDS = `
   });`;
 
 let command: [string, string[]];
+let lastProcess: childProcess.ChildProcess;
 mockModule('node:child_process', {
   ...childProcess,
-  spawn: (_file: string, _args: string[], opts: childProcess.SpawnOptions = {}) => childProcess.spawn(...command, opts),
+  spawn: (_file: string, _args: string[], opts: childProcess.SpawnOptions = {}) =>
+    (lastProcess = childProcess.spawn(...command, opts)),
 });
+mockUser32(createUser32Mock());
 const {WincoreServerClient} = await import('../../lib/server/client.js');
 const {IESession} = await import('../../lib/ie/session.js');
 const {ScreenRecorder} = await import('../../lib/commands/screen-recorder.js');
+const {enableIEMode, terminateIEMode} = await import('../../lib/commands/ie-session.js');
 
 const log = {info: mock.fn(), debug: mock.fn(), warn: mock.fn(), error: mock.fn()};
 const longText = 'x'.repeat(5_000_000);
@@ -47,6 +55,15 @@ describe('WincoreServerClient process errors', () => {
     await assert.rejects(client.sendCommand('debug:ping', {}), /WincoreServer is not running/);
   });
 
+  it('names the server if spawn() throws', async () => {
+    command = TOO_LONG_COMMAND;
+
+    await assert.rejects(
+      new WincoreServerClient(log).start(),
+      /Cannot start WincoreServer from .*(E2BIG|ENAMETOOLONG)/,
+    );
+  });
+
   it('fails the command if the server ends while it reads the command', async () => {
     command = [process.execPath, ['-e', SERVER_THAT_ENDS]];
     const client = new WincoreServerClient(log);
@@ -57,19 +74,45 @@ describe('WincoreServerClient process errors', () => {
 });
 
 describe('IESession process errors', () => {
-  it('ends the session if the bridge cannot be started', async () => {
-    command = [MISSING_EXE, []];
-    const reason = await new Promise<string>((resolve) => new IESession(1, resolve));
-
-    assert.match(reason, /ENOENT/);
-  });
-
   it('fails the command if the bridge ends while it reads the command', async () => {
     command = [process.execPath, ['-e', SERVER_THAT_ENDS]];
     const session = new IESession(1);
+    await session.start();
     await session.click('1');
 
     await assert.rejects(session.setValue('1', longText), /IEBridge/);
+  });
+});
+
+describe('enableIEMode', () => {
+  const newDriver = () => ({log, sessionId: '1', ieSession: null, ieContext: false}) as any;
+
+  it('keeps the new bridge if the replaced one ends later', async (t) => {
+    command = [process.execPath, ['-e', SERVER_THAT_ENDS]];
+    const driver = newDriver();
+    t.after(() => terminateIEMode.call(driver));
+    await enableIEMode.call(driver, 1);
+    const replaced = lastProcess;
+    await enableIEMode.call(driver, 2);
+    await once(replaced, 'exit');
+
+    assert.equal(driver.ieContext, true);
+    await driver.ieSession.click('1');
+  });
+
+  it('fails and keeps the current bridge if the new one cannot start', async (t) => {
+    command = [process.execPath, ['-e', SERVER_THAT_ENDS]];
+    const driver = newDriver();
+    t.after(() => terminateIEMode.call(driver));
+    await enableIEMode.call(driver, 1);
+
+    for (const failing of [TOO_LONG_COMMAND, [MISSING_EXE, []]] as [string, string[]][]) {
+      command = failing;
+      await assert.rejects(enableIEMode.call(driver, 2), /Cannot start IEBridge from .*(ENOENT|E2BIG|ENAMETOOLONG)/);
+    }
+
+    assert.equal(driver.ieHwnd, 1);
+    await driver.ieSession.click('1');
   });
 });
 

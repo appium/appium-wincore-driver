@@ -14,12 +14,17 @@ export async function enableIEMode(this: AppiumWincoreDriver, hwnd: number): Pro
   this.log.info(`IE HWND 0x${hwnd.toString(16).padStart(8, '0')}`);
 
   if (!this.ieSession || this.ieHwnd !== hwnd) {
-    this.ieSession?.dispose();
-    this.ieSession = new IESession(hwnd, (reason) => {
+    const session: IESession = new IESession(hwnd, (reason) => {
+      if (this.ieSession !== session) {
+        return;
+      }
       this.ieContext = false;
       this.ieSession = null;
       this.log.warn(`IE bridge exited unexpectedly: ${reason}`);
     });
+    await session.start();
+    this.ieSession?.dispose();
+    this.ieSession = session;
     this.ieHwnd = hwnd;
     if (this.sessionId) {
       registerIESession(this.sessionId, this.ieSession);

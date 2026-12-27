@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import type {ChildProcess} from 'node:child_process';
 import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import path from 'node:path';
 import {createInterface} from 'node:readline';
 
@@ -23,18 +24,29 @@ type Pending = {
 };
 
 export class IESession {
-  private proc: ChildProcess;
+  private proc?: ChildProcess;
   private pending: Map<number, Pending> = new Map();
   private seq = 0;
 
   constructor(
     private readonly hwnd: number,
-    onExit?: (reason: string) => void,
-  ) {
+    private readonly onExit?: (reason: string) => void,
+  ) {}
+
+  /**
+   * Starts the bridge process.
+   * @returns Resolves once the process runs.
+   */
+  async start(): Promise<void> {
     const exe = bridgeExePath();
-    this.proc = spawn(exe, [], {
-      stdio: ['pipe', 'pipe', 'inherit'],
-    });
+    try {
+      this.proc = spawn(exe, [], {
+        stdio: ['pipe', 'pipe', 'inherit'],
+      });
+      await once(this.proc, 'spawn');
+    } catch (e) {
+      throw new errors.UnknownError(`Cannot start IEBridge from '${exe}': ${(e as Error).message}`);
+    }
 
     const rl = createInterface({input: this.proc.stdout!});
     rl.on('line', (line) => {
@@ -65,7 +77,7 @@ export class IESession {
         cb.reject(new Error(reason));
       }
       this.pending.clear();
-      onExit?.(reason);
+      this.onExit?.(reason);
     };
     this.proc.on('exit', () => handleExit('IEBridge process exited'));
     // An 'error' event without a listener would end the whole Appium process
@@ -79,7 +91,7 @@ export class IESession {
     return new Promise((resolve, reject) => {
       const seq = ++this.seq;
       this.pending.set(seq, {resolve, reject});
-      this.proc.stdin!.write(JSON.stringify({seq, cmd, hwnd: this.hwnd, ...extra}) + '\n', (e) => {
+      this.proc!.stdin!.write(JSON.stringify({seq, cmd, hwnd: this.hwnd, ...extra}) + '\n', (e) => {
         if (e && this.pending.delete(seq)) {
           reject(new Error(`Cannot send ${cmd} to IEBridge: ${e.message}`));
         }
@@ -182,7 +194,7 @@ export class IESession {
   }
 
   dispose(): void {
-    this.proc.kill();
+    this.proc?.kill();
   }
 }
 
