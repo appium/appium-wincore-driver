@@ -84,21 +84,32 @@ export class UiaConditionEmitter implements StrategyEmitter {
   }
 
   private formatAttribute(attr: ParsedAttribute): string {
-    if (attr.name === 'control-type') {
+    const isControlType = attr.name === 'control-type';
+    const stringProperty = STRING_PROPERTY_NAMES[attr.name];
+    if (!isControlType && !stringProperty) {
+      throw new errors.InvalidSelectorError(`Unsupported css selector attribute '${attr.name}'.`);
+    }
+
+    if (attr.operator && attr.operator !== '=') {
+      throw new errors.InvalidSelectorError(
+        `Operator '${attr.operator}' is not supported in css selector — UIA property conditions only support exact match ('=').`,
+      );
+    }
+
+    if (isControlType) {
+      if (attr.operator === undefined) {
+        throw new errors.InvalidSelectorError(
+          `Attribute 'control-type' requires an exact value ('=') in css selector.`,
+        );
+      }
       return this.formatControlType(attr.value ?? '');
     }
 
-    const stringProperty = STRING_PROPERTY_NAMES[attr.name];
-    if (stringProperty) {
-      if (attr.operator && attr.operator !== '=') {
-        throw new errors.InvalidSelectorError(
-          `Operator '${attr.operator}' is not supported in css selector — UIA property conditions only support exact match ('=').`,
-        );
-      }
-      return this.formatPropertyCondition(stringProperty, attr.value ?? '');
+    if (attr.operator === undefined) {
+      return `[NotCondition]::new(${this.formatPropertyCondition(stringProperty, '')})`;
     }
 
-    throw new errors.InvalidSelectorError(`Unsupported css selector attribute '${attr.name}'.`);
+    return this.formatPropertyCondition(stringProperty, attr.value ?? '');
   }
 
   private formatControlType(tag: string): string {
