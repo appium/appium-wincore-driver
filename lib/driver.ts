@@ -374,21 +374,24 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
         );
       }
     }
-    if (this.caps.postrun) {
-      this.log.info('Executing postrun PowerShell script...');
-      await this.executePowerShellScript(
-        this.caps.postrun as Exclude<Parameters<(typeof commands)['executePowerShellScript']>[0], string>,
-      );
-    }
 
-    await this.releaseActions();
-    await this.terminateServerSession();
+    try {
+      if (this.caps.postrun) {
+        this.log.info('Executing postrun PowerShell script...');
+        await this.executePowerShellScript(
+          this.caps.postrun as Exclude<Parameters<(typeof commands)['executePowerShellScript']>[0], string>,
+        );
+      }
+    } finally {
+      await this.releaseActions();
+      await this.terminateServerSession();
 
-    await super.deleteSession(sessionId);
+      await super.deleteSession(sessionId);
 
-    if (this._logFileMirror) {
-      this._logFileMirror.detach();
-      this._logFileMirror = null;
+      if (this._logFileMirror) {
+        this._logFileMirror.detach();
+        this._logFileMirror = null;
+      }
     }
   }
 
