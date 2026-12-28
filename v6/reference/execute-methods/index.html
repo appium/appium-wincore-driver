@@ -5071,8 +5071,7 @@ with <code>invalid element state</code> instead of returning success.</p>
   default action. An MSAA element that reports no state is acted on
   without verification. One with no state and no default action reports
   "not supported", so the client's ALT+Down fallback runs.</li>
-<li>ComboBoxes keep the ALT+Down fallback, also after <code>invalid element
-  state</code>. The state is checked again afterwards: if ALT+Down changed
+<li>ComboBoxes keep the ALT+Down fallback, also after <code>invalid element state</code>. The state is checked again afterwards: if ALT+Down changed
   nothing, the command fails with the original error, or with
   <code>invalid element state</code> when the pattern call had reported success.</li>
 </ul>
