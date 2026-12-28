@@ -35,14 +35,24 @@ async function switchToFixtureWebview(driver: Browser): Promise<string> {
   return webviewId;
 }
 
+/** Waits until Chrome lists the fixture page with its parsed title over CDP. */
+async function waitForFixturePage(driver: Browser): Promise<void> {
+  await driver.waitUntil(
+    async () => {
+      const webviews = await getWebviews(driver);
+      return webviews.some((c) => c.title === 'Wincore WebView Fixture' && c.url?.includes('webview.html'));
+    },
+    {timeout: 30_000, interval: 250, timeoutMsg: 'Chrome did not list the WebView fixture page within 30s'},
+  );
+}
+
 describe('Chrome WebView context support', () => {
   let driver: Browser;
 
   beforeEach(async () => {
     closeAllTestApps();
     driver = await createChromeWebviewSession();
-    // Give Chrome time to finish loading the page
-    await driver.pause(3000);
+    await waitForFixturePage(driver);
   });
 
   afterEach(async () => {
@@ -167,7 +177,7 @@ describe('Chrome WebView context support', () => {
     closeAllTestApps();
 
     driver = await createChromeWebviewSession({'appium:webviewDevtoolsPort': 10950});
-    await driver.pause(3000);
+    await waitForFixturePage(driver);
 
     const contexts = (await driver.execute('mobile: getContexts', [{}])) as unknown as Array<{id: string}>;
     assert.equal(
@@ -209,7 +219,6 @@ describe('WebView disabled (webviewEnabled: false)', () => {
   beforeEach(async () => {
     closeAllTestApps();
     driver = await createChromeWebviewSession({'appium:webviewEnabled': false});
-    await driver.pause(1000);
   });
 
   afterEach(async () => {
