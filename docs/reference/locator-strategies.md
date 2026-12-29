@@ -163,9 +163,10 @@ element on WPF, and 3 to 5 ms per element on WinForms and MSAA controls. A looku
 3,000 elements can take 4.5 to 6 seconds.
 
 XPath tags are case-sensitive. Standard control types use the same name in every Windows display
-language, so `//Button` matches a button and `//button` does not.
+language, so `//Button` matches a button and `//button` does not. This includes the standard
+`Custom` type. Its tag stays `Custom` even if `LocalizedControlType` is `split view`.
 
-For an unmapped control type, page source and XPath derive the tag from
+For IDs outside the standard set, page source and XPath derive the tag from
 [`LocalizedControlType`](./element-attributes.md#localizedcontroltype). For example, `split view`
 becomes `SplitView`. This tag can change with the display language. An empty or invalid XML
 local name falls back to `Custom`. If the tag varies, match a stable attribute such as

@@ -9,8 +9,8 @@ The WinCore driver exposes element properties from [UI Automation](https://learn
 The attributes listed in the first part of this page are included in the page source for every
 element, and can be used in [XPath](./locator-strategies.md#xpath) locators. In the page source,
 all values are strings, booleans are `true` or `false`, and an attribute that does not apply to an
-element is an empty string. The element's tag name is its programmatic control type name, such as
-`Button` or `Edit`.
+element is an empty string. Standard control types use their programmatic names as tags, such as
+`Button` or `Edit`. For other control type IDs, see the [XPath tag rules](./locator-strategies.md#xpath).
 
 All of these attributes, and the [additional attributes](#additional-attributes) at the end of this
 page, can also be retrieved with [the standard Get Element Attribute endpoint](https://www.w3.org/TR/webdriver2/#get-element-attribute).
