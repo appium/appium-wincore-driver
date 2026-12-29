@@ -4725,8 +4725,8 @@
 <p>The attributes listed in the first part of this page are included in the page source for every
 element, and can be used in <a href="../locator-strategies/#xpath">XPath</a> locators. In the page source,
 all values are strings, booleans are <code>true</code> or <code>false</code>, and an attribute that does not apply to an
-element is an empty string. The element's tag name is its programmatic control type name, such as
-<code>Button</code> or <code>Edit</code>.</p>
+element is an empty string. Standard control types use their programmatic names as tags, such as
+<code>Button</code> or <code>Edit</code>. For other control type IDs, see the <a href="../locator-strategies/#xpath">XPath tag rules</a>.</p>
 <p>All of these attributes, and the <a href="#additional-attributes">additional attributes</a> at the end of this
 page, can also be retrieved with <a href="https://www.w3.org/TR/webdriver2/#get-element-attribute">the standard Get Element Attribute endpoint</a>.
 Attribute names are case-insensitive there.</p>
@@ -4896,8 +4896,9 @@ clickable point.</p>
 <blockquote>
 <p>Example: <code>Button</code></p>
 </blockquote>
-<p>The programmatic control type name, which is also the element's tag name. Elements whose control
-type has no standard name report <code>Custom</code>.</p>
+<p>The programmatic control type name. For an unmapped type, the attribute returns the numeric
+UI Automation ID as a string. The <a href="../locator-strategies/#xpath">XPath tag</a> in this case comes
+from <code>LocalizedControlType</code> and falls back to <code>Custom</code> if it cannot form a valid XML local name.</p>
 <h3 id="culture"><code>Culture</code><a class="headerlink" href="#culture" title="Permanent link">&para;</a></h3>
 <blockquote>
 <p>Example: <code>1033</code></p>
@@ -5015,7 +5016,7 @@ way it does.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="November 16, 2026 15:12:03 UTC"><span class="timeago" datetime="2026-11-16T15:12:03+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="November 16, 2026 15:12:03 UTC">2026-11-16</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="December 29, 2026 15:43:32 UTC"><span class="timeago" datetime="2026-12-29T15:43:32+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 29, 2026 15:43:32 UTC">2026-12-29</span>
   </span>
 
     
