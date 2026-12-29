@@ -1,3 +1,9 @@
+## [6.2.8](https://github.com/appium/appium-wincore-driver/compare/v6.2.7...v6.2.8) (2026-12-29)
+
+### Bug Fixes
+
+* validate control-type operators and handle CSS presence selectors ([#191](https://github.com/appium/appium-wincore-driver/issues/191)) ([9f152b7](https://github.com/appium/appium-wincore-driver/commit/9f152b70da0a61e542ff88e5ca0cd82ba0530888))
+
 ## [6.2.7](https://github.com/appium/appium-wincore-driver/compare/v6.2.6...v6.2.7) (2026-12-29)
 
 ### Bug Fixes
