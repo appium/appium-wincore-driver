@@ -231,6 +231,20 @@ describe('server-session', () => {
       assertCalledWith(driverFallback.changeRootElement, 'C:\\Windows\\notepad.exe');
     });
 
+    it('does not launch a running app again when noReset is true and IE mode cannot be enabled', async () => {
+      const driver = createSessionDriver({app: 'C:\\Program Files\\Internet Explorer\\iexplore.exe'}, {noReset: true});
+      driver.tryAttachToRunningApp = tryAttachToRunningApp.bind(driver);
+      driver.enableIEMode.mock.mockImplementation(async () => {
+        throw new Error('Cannot start IEBridge');
+      });
+      user32.getWindowAllHandlesForProcessIds.mock.mockImplementation(() => [222]);
+      isIEWindowHwnd.mock.mockImplementation(() => true);
+      queueResolved(driver.sendCommand, null, [4001], 'el-222', null, 'root-1', '222');
+
+      await assert.rejects(startServerSession.call(driver), /Cannot start IEBridge/);
+      assertNotCalled(driver.changeRootElement);
+    });
+
     it('attaches via numeric appTopLevelWindow handle and rejects invalid handles', async () => {
       const driverValid = createSessionDriver({appTopLevelWindow: '0x1a2b'});
       await startServerSession.call(driverValid);

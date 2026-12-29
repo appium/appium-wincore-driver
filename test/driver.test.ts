@@ -67,6 +67,18 @@ describe('AppiumWincoreDriver.createSession error wrapping', () => {
     assert.equal(deleteSpy.mock.callCount(), 1);
   });
 
+  it('reports the first error if the cleanup fails too', async () => {
+    const driver = new AppiumWincoreDriver({} as InitialOpts);
+    mock.method(driver, 'startServerSession', async () => {
+      throw new errors.UnknownError('Cannot start WincoreServer');
+    });
+
+    await assert.rejects(
+      () => driver.createSession(makeCaps({'appium:postrun': {script: 'exit'}})),
+      /Cannot start WincoreServer/,
+    );
+  });
+
   it('wraps plain Error and non-Error rejections into SessionNotCreatedError', async () => {
     for (const thrown of [new Error('unexpected failure'), 'raw string failure', null]) {
       const driver = new AppiumWincoreDriver({} as InitialOpts);
@@ -124,5 +136,26 @@ describe('AppiumWincoreDriver.createSession error wrapping', () => {
     );
     assert.equal(startSpy.mock.callCount(), 0);
     assert.equal(deleteSpy.mock.callCount(), 1);
+  });
+});
+
+describe('AppiumWincoreDriver.deleteSession', () => {
+  it('cleans up and reports the error if the postrun script fails', async () => {
+    const driver = new AppiumWincoreDriver({} as InitialOpts);
+    mock.method(driver, 'startServerSession', async () => {});
+    await driver.createSession(makeCaps({'appium:postrun': {script: 'exit 1'}}));
+    const dispose = mock.fn(async () => {});
+    const sendCommand = async () => {
+      throw new Error('postrun failed');
+    };
+    driver.serverClient = {sendCommand, dispose} as any;
+    const detach = mock.fn();
+    driver._logFileMirror = {path: '', detach};
+
+    await assert.rejects(driver.deleteSession(), /postrun failed/);
+
+    assert.equal(dispose.mock.callCount(), 1);
+    assert.equal(driver.sessionId, null);
+    assert.equal(detach.mock.callCount(), 1);
   });
 });

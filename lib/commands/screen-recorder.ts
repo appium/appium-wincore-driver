@@ -188,6 +188,8 @@ export class ScreenRecorder {
       }
     });
 
+    this._process.stdin.on('error', (e) => this._driver.log.debug(`ffmpeg input error: ${e.message}`));
+
     this._process.once('exit', async (code: number, signal: string) => {
       this._process = null;
       if (code === 0) {

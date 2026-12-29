@@ -141,9 +141,11 @@ export async function startServerSession(this: AppiumWincoreDriver): Promise<voi
  * Attempts to attach to an already-running instance of the given app.
  * @param appPath - The app path or UWP app user model id from the `app` capability.
  * @returns True if successfully attached, false if no running process was found.
+ * @throws If IE mode cannot be enabled for the window of the running app.
  */
 export async function tryAttachToRunningApp(this: AppiumWincoreDriver, appPath: string): Promise<boolean> {
   const isUwp = appPath.includes('!') && appPath.includes('_') && !(appPath.includes('/') || appPath.includes('\\'));
+  let nwh: number;
 
   try {
     if (isUwp) {
@@ -180,20 +182,22 @@ export async function tryAttachToRunningApp(this: AppiumWincoreDriver, appPath: 
 
     await this.sendCommand('setRootElementFromElementId', {elementId});
     const rootId = (await this.sendCommand('saveRootElementToTable', {})) as string;
-    const nwh = Number(
+    nwh = Number(
       (await this.sendCommand('getProperty', {elementId: rootId, property: 'NativeWindowHandle'})) as string,
     );
     await trySetForegroundWindow(nwh);
-    if (isIEWindowHwnd(nwh)) {
-      await this.enableIEMode(nwh);
-    }
-    return true;
   } catch (err) {
     this.log.debug(
       `[tryAttachToRunningApp] Attach attempt for '${appPath}' failed: ${err instanceof Error ? err.message : err}`,
     );
     return false;
   }
+
+  // The app is running, so an error from here on must not launch it again
+  if (isIEWindowHwnd(nwh)) {
+    await this.enableIEMode(nwh);
+  }
+  return true;
 }
 
 /**

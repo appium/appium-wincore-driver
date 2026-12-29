@@ -1,5 +1,6 @@
 import type {ChildProcessWithoutNullStreams} from 'node:child_process';
 import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import type {WriteStream} from 'node:fs';
 import {createWriteStream} from 'node:fs';
 import {dirname, join} from 'node:path';
@@ -57,7 +58,15 @@ export class WincoreServerClient {
       args.push('--record', recordingPath);
     }
 
-    this.process = spawn(serverPath, args, env ? {env} : undefined);
+    let server: ChildProcessWithoutNullStreams;
+    try {
+      server = spawn(serverPath, args, env ? {env} : undefined);
+      await once(server, 'spawn');
+    } catch (e) {
+      throw new errors.UnknownError(`Cannot start WincoreServer from '${serverPath}': ${(e as Error).message}`);
+    }
+
+    this.process = server;
     this.process.stdout.setEncoding('utf8');
     this.process.stderr.setEncoding('utf8');
 
@@ -85,6 +94,10 @@ export class WincoreServerClient {
       this.pendingRequests.clear();
       this.process = undefined;
     });
+
+    // An 'error' event without a listener would end the whole Appium process
+    this.process.on('error', (e) => this.log.warn(`WincoreServer process error: ${e.message}`));
+    this.process.stdin.on('error', (e) => this.log.warn(`WincoreServer input error: ${e.message}`));
 
     // Wait a moment for the server to start
     await new Promise<void>((resolve) => setTimeout(resolve, 100));
@@ -116,7 +129,11 @@ export class WincoreServerClient {
 
     return new Promise<unknown>((resolve, reject) => {
       this.pendingRequests.set(id, {resolve, reject, method, startTime: Date.now()});
-      process.stdin.write(json + '\n');
+      process.stdin.write(json + '\n', (e) => {
+        if (e && this.pendingRequests.delete(id)) {
+          reject(new errors.UnknownError(`Cannot send ${method} to WincoreServer: ${e.message}`));
+        }
+      });
     });
   }
 
