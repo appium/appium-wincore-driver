@@ -1,3 +1,9 @@
+## [6.2.6](https://github.com/appium/appium-wincore-driver/compare/v6.2.5...v6.2.6) (2026-12-29)
+
+### Bug Fixes
+
+* do not end the Appium process if a server process fails ([#189](https://github.com/appium/appium-wincore-driver/issues/189)) ([158d022](https://github.com/appium/appium-wincore-driver/commit/158d022dcefe917a128d123c41b6bcaf5af7371c))
+
 ## [6.2.5](https://github.com/appium/appium-wincore-driver/compare/v6.2.4...v6.2.5) (2026-12-22)
 
 ### Miscellaneous Chores
