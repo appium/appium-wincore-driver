@@ -31,7 +31,7 @@ public sealed class ElementTable(int capacity = ElementTable.DefaultCapacity, in
 
     private sealed class Entry
     {
-        public required IUIAutomationElement Element { get; init; }
+        public required IUIAutomationElement Element { get; set; }
         public required LinkedListNode<string> Id { get; init; }
         // Null until the request that added the id ends.
         public Response? Response { get; set; }
@@ -51,7 +51,8 @@ public sealed class ElementTable(int capacity = ElementTable.DefaultCapacity, in
     public int Count => _entries.Count;
 
     /// <summary>
-    /// Adds the id to the current response, keeping the element already stored under it.
+    /// Adds the id to the current response. The element replaces one already stored under the id:
+    /// a RuntimeId can be reused, so the stored element may be gone while the new one is live.
     /// </summary>
     public void Register(string id, IUIAutomationElement element)
     {
@@ -61,9 +62,10 @@ public sealed class ElementTable(int capacity = ElementTable.DefaultCapacity, in
             _entries.Add(id, entry);
             _added = true;
         }
-        else if (entry.Response != null)
+        else
         {
-            Use(entry.Response);
+            entry.Element = element;
+            if (entry.Response != null) Use(entry.Response);
         }
         _returned.Add(entry);
     }

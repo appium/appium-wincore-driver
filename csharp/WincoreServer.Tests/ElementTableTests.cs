@@ -1,5 +1,7 @@
+using System.Text.Json;
 using WincoreServer.Server;
 using WincoreServer.State;
+using WincoreServer.Uia3;
 using Xunit;
 
 namespace WincoreServer.Tests;
@@ -206,13 +208,40 @@ public class ElementTableTests
     }
 
     [Fact]
-    public void Register_KeepsTheStoredElement()
+    public void Register_ReplacesTheStoredElement()
     {
-        var first = new FakeElement().Element;
-        _table.Register("a", first);
         _table.Register("a", new FakeElement().Element);
+        _table.Trim();
+        var latest = new FakeElement().Element;
+        _table.Register("a", latest);
+        _table.Trim();
 
         Assert.True(_table.TryGetValue("a", out var stored));
-        Assert.Same(first, stored);
+        Assert.Same(latest, stored);
+        Assert.Equal(1, _table.Count);
+    }
+
+    [Fact]
+    public void RebuiltElementWithTheSameRuntimeId_IsUsableAfterItIsFoundAgain()
+    {
+        var state = new SessionState();
+        var old = ElementWithRuntimeId(42, 7);
+        old.Fake.Members["GetCurrentPropertyValue"] = _ => throw FakeElement.ElementNotAvailable();
+        var rebuilt = ElementWithRuntimeId(42, 7);
+        rebuilt.Properties[UIA.NamePropertyId] = "rebuilt";
+
+        var oldId = state.SaveElementAndReturnId(old.Element);
+        var newId = state.SaveElementAndReturnId(rebuilt.Element);
+
+        Assert.Equal(oldId, newId);
+        var parameters = JsonSerializer.SerializeToElement(new { elementId = newId, property = "Name" });
+        Assert.Equal("rebuilt", new CommandDispatcher().Execute("getProperty", state, parameters));
+    }
+
+    private static FakeElement ElementWithRuntimeId(params int[] runtimeId)
+    {
+        var element = new FakeElement();
+        element.Fake.Members["GetRuntimeId"] = _ => runtimeId;
+        return element;
     }
 }
