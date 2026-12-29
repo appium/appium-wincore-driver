@@ -19,13 +19,10 @@ namespace WincoreServer.Commands;
 /// they were built from, so the WebDriver layer gets back the same id strings the
 /// old engine produced.
 ///
-/// Language independence: element tag names come from
-/// <see cref="ConditionBuilder.ControlTypeNameById"/> (the language-neutral
-/// programmatic names — "Button", "Edit", …), never from LocalizedControlType.
-/// A selector like <c>//Button</c> matches identically on a Hebrew, English or
-/// any other localised Windows. Attribute *values* (Name, HelpText, …) are the
-/// app's own strings and are compared verbatim, so mixed-language UIs match
-/// exactly as typed.
+/// Standard tags such as <c>Button</c> come from <see cref="ConditionBuilder.ControlTypeNameById"/>
+/// and are language independent. For unmapped types, XPath and page source use
+/// <see cref="StandardValues.FallbackTagName"/> to derive a tag from LocalizedControlType
+/// or use <c>Custom</c>. Attribute values are compared verbatim.
 /// </summary>
 public static class XPathCommands
 {
@@ -396,10 +393,7 @@ internal sealed class UiaXmlModel
         if (ConditionBuilder.ControlTypeNameById.TryGetValue(ctId, out var name)) return name;
 
         var localized = ReadCached(element, UIA.LocalizedControlTypePropertyId, false);
-        var candidate = string.Concat(localized.Split(' ')
-            .Where(w => w.Length > 0)
-            .Select(w => char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()));
-        return IsValidXmlName(candidate) ? candidate : "Custom";
+        return StandardValues.FallbackTagName(localized);
     }
 
     private static string TagNameOf(IUIAutomationElement element)
@@ -413,25 +407,10 @@ internal sealed class UiaXmlModel
             return name;
         }
 
-        // Unknown control type. Derive a PascalCase name from the localised
-        // control type only as a last resort, falling back to "Custom" when the
-        // result is not a valid XML element name (non-ASCII, spaces, empty).
         string localized;
         try { localized = element.get_CurrentLocalizedControlType() ?? ""; }
         catch { localized = ""; }
-
-        var candidate = string.Concat(localized.Split(' ')
-            .Where(w => w.Length > 0)
-            .Select(w => char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()));
-
-        return IsValidXmlName(candidate) ? candidate : "Custom";
-    }
-
-    private static bool IsValidXmlName(string s)
-    {
-        if (string.IsNullOrEmpty(s)) return false;
-        try { XmlConvert.VerifyName(s); return true; }
-        catch { return false; }
+        return StandardValues.FallbackTagName(localized);
     }
 
     private static string Sanitize(string s) => StandardValues.Sanitize(s);

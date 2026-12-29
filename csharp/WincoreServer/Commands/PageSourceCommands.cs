@@ -88,7 +88,7 @@ public static class PageSourceCommands
     /// Builds the page-source XML from an already-cached root. Split out of
     /// <see cref="GetPageSource"/> so a null <paramref name="cachedRoot"/> — which
     /// <see cref="BuildPageSourceCached"/> would otherwise handle by silently emitting a
-    /// single bogus "Unknown" element (it treats every property read defensively so a
+    /// single bogus "Custom" element (it treats every property read defensively so a
     /// stale/absent element never crashes mid-walk) — instead throws here, where
     /// GetPageSource's catch is still listening and falls back to the live walk.
     /// </summary>
@@ -170,16 +170,8 @@ public static class PageSourceCommands
         {
             var controlTypeId = CVal(element, UIA.ControlTypePropertyId) is int ct ? ct : 0;
             var localizedControlType = CStr(element, UIA.LocalizedControlTypePropertyId);
-            var tagName = ConditionBuilder.ControlTypeNameById.TryGetValue(controlTypeId, out var name) ? name : "";
-            if (string.IsNullOrEmpty(tagName))
-            {
-                tagName = string.Concat(localizedControlType.Split(' ')
-                    .Select(w => w.Length > 0 ? char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant() : ""));
-            }
-            if (string.IsNullOrEmpty(tagName))
-            {
-                tagName = "Unknown";
-            }
+            var tagName = ConditionBuilder.ControlTypeNameById.GetValueOrDefault(controlTypeId)
+                ?? StandardValues.FallbackTagName(localizedControlType);
 
             var runtimeId = CVal(element, UIA.RuntimeIdPropertyId) as int[];
             var runtimeIdStr = runtimeId != null ? string.Join(".", runtimeId) : "";
@@ -294,24 +286,9 @@ public static class PageSourceCommands
         try
         {
             var controlTypeId = element.CurrentControlType;
-            var tagName = ConditionBuilder.ControlTypeNameById.TryGetValue(controlTypeId, out var name)
-                ? name
-                : "";
-
             var localizedControlType = element.get_CurrentLocalizedControlType() ?? "";
-            if (string.IsNullOrEmpty(tagName))
-            {
-                // Fallback: capitalize localized control type words.
-                tagName = string.Concat(
-                    localizedControlType.Split(' ')
-                        .Select(w => w.Length > 0
-                            ? char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()
-                            : ""));
-            }
-            if (string.IsNullOrEmpty(tagName))
-            {
-                tagName = "Unknown";
-            }
+            var tagName = ConditionBuilder.ControlTypeNameById.GetValueOrDefault(controlTypeId)
+                ?? StandardValues.FallbackTagName(localizedControlType);
 
             var runtimeId = element.GetRuntimeId();
             var runtimeIdStr = runtimeId != null ? string.Join(".", runtimeId) : "";

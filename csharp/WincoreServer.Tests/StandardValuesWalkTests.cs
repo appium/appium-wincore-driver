@@ -161,6 +161,28 @@ public class StandardValuesWalkTests
         Assert.Equal(Smile, model.Document.DocumentElement!.GetAttribute("Name"));
     }
 
+    [Theory]
+    [InlineData("split view", "SplitView")]
+    [InlineData("视图", "视图")]
+    [InlineData("", "Custom")]
+    [InlineData("3D view", "Custom")]
+    [InlineData("input/output", "Custom")]
+    [InlineData("app:panel", "Custom")]
+    public void UnmappedControl_HasTheSameUsableTagInPageSourceAndXPath(string localized, string tag)
+    {
+        var el = Leaf("Preview");
+        el.Properties.Remove(UIA.ControlTypePropertyId);
+        el.Properties[UIA.LocalizedControlTypePropertyId] = localized;
+
+        var xml = PageSourceCommands.BuildCachedPageSourceXml(el.Element, new SessionState(), Request(), Condition());
+        var model = UiaXmlModel.BuildFromCachedRoot(el.Element, null, Request(), Condition());
+
+        var node = Parse(xml).DocumentElement!;
+        Assert.Equal(tag, node.Name);
+        Assert.Equal(localized, node.GetAttribute("LocalizedControlType"));
+        Assert.NotNull(model.Document.SelectSingleNode($"/{tag}[@Name='Preview']"));
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────────────
 
     private static FakeElement Element(string frameworkId)
