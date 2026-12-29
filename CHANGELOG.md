@@ -1,3 +1,9 @@
+## [6.2.9](https://github.com/appium/appium-wincore-driver/compare/v6.2.8...v6.2.9) (2026-12-29)
+
+### Bug Fixes
+
+* keep unmapped UIA controls addressable in page source and XPath ([#190](https://github.com/appium/appium-wincore-driver/issues/190)) ([95bc911](https://github.com/appium/appium-wincore-driver/commit/95bc911f213e39751b7b086b80f085e980548bfb))
+
 ## [6.2.8](https://github.com/appium/appium-wincore-driver/compare/v6.2.7...v6.2.8) (2026-12-29)
 
 ### Bug Fixes
