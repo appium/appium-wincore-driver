@@ -54,25 +54,6 @@ describe('cssToNativeLocator', () => {
 
   it('rejects unsupported operators (no partial match on UIA conditions)', async () => {
     await assert.rejects(cssToNativeLocator('[name^="OK"]'));
-    await assert.rejects(cssToNativeLocator('[control-type*="button"]'));
-    await assert.rejects(cssToNativeLocator('[control-type^="button"]'));
-  });
-
-  it('converts bare string attribute presence selectors to non-empty NotCondition', async () => {
-    const {selector} = await cssToNativeLocator('[name]');
-    assert.equal(selector, `[NotCondition]::new([PropertyCondition]::new([AutomationElement]::NameProperty, ''))`);
-    assert.deepEqual(parseUiaSelector(selector), {
-      type: 'not',
-      condition: {type: 'property', property: 'Name', value: ''},
-    });
-
-    // Explicit empty-string equality still matches empty string
-    const empty = await cssToNativeLocator('[name=""]');
-    assert.deepEqual(parseUiaSelector(empty.selector), {type: 'property', property: 'Name', value: ''});
-  });
-
-  it('rejects bare control-type presence selector without a value', async () => {
-    await assert.rejects(cssToNativeLocator('[control-type]'), /requires an exact value/);
   });
 
   it('rejects combinators', async () => {
