@@ -1,3 +1,9 @@
+## [6.2.7](https://github.com/appium/appium-wincore-driver/compare/v6.2.6...v6.2.7) (2026-12-29)
+
+### Bug Fixes
+
+* return from PowerShell scripts with a lot of error output ([#188](https://github.com/appium/appium-wincore-driver/issues/188)) ([6535fc0](https://github.com/appium/appium-wincore-driver/commit/6535fc0c32a20c4a58802134c6fc4f18ace5b167))
+
 ## [6.2.6](https://github.com/appium/appium-wincore-driver/compare/v6.2.5...v6.2.6) (2026-12-29)
 
 ### Bug Fixes
