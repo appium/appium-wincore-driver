@@ -650,4 +650,81 @@ describe('getDriverExecutable', () => {
       assert.equal(opts.trust, false);
     });
   });
+
+  describe('chromedriver lifecycle cleanup', () => {
+    const makeCd = (overrides: Record<string, any> = {}) => ({
+      start: mock.fn(async () => undefined),
+      stop: mock.fn(async () => undefined),
+      proxyReq: mock.fn(),
+      jwproxy: {command: mock.fn(async () => undefined)},
+      sessionId: mock.fn(() => 'mock-session-id'),
+      ...overrides,
+    });
+
+    it('stops the previous Chromedriver when switching directly between two webviews', async () => {
+      const driver = createMockDriver();
+      const cd1 = makeCd();
+      const cd2 = makeCd();
+
+      nextChromedriver(cd1);
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await contexts.setContext.call(driver, 'WEBVIEW_page1');
+      assert.equal(driver.chromedriver, cd1);
+      assert.equal(driver.currentContext, 'WEBVIEW_page1');
+
+      nextChromedriver(cd2);
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await contexts.setContext.call(driver, 'WEBVIEW_page2');
+
+      assertCalledTimes(cd1.stop, 1);
+      assert.equal(driver.chromedriver, cd2);
+      assert.equal(driver.currentContext, 'WEBVIEW_page2');
+      assert.equal(driver.jwpProxyActive, true);
+    });
+
+    it('stops Chromedriver and preserves clean state when start() rejects', async () => {
+      const driver = createMockDriver();
+      driver.currentContext = 'NATIVE_APP';
+      const cd = makeCd({
+        start: mock.fn(async () => {
+          throw new Error('chromedriver startup failed');
+        }),
+      });
+      nextChromedriver(cd);
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+
+      await assert.rejects(contexts.setContext.call(driver, 'WEBVIEW_page1'), /chromedriver startup failed/);
+
+      assertCalledTimes(cd.stop, 1);
+      assert.equal(driver.chromedriver, null);
+      assert.equal(driver.currentContext, 'NATIVE_APP');
+      assert.equal(driver.jwpProxyActive, false);
+      assert.equal(driver.proxyReqRes, null);
+      assert.equal(driver.proxyCommand, null);
+    });
+
+    it('stops Chromedriver and preserves clean state when setting implicit wait rejects', async () => {
+      const driver = createMockDriver();
+      driver.currentContext = 'NATIVE_APP';
+      driver.implicitWaitMs = 5000;
+      const cd = makeCd({
+        jwproxy: {
+          command: mock.fn(async () => {
+            throw new Error('timeouts failed');
+          }),
+        },
+      });
+      nextChromedriver(cd);
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+
+      await assert.rejects(contexts.setContext.call(driver, 'WEBVIEW_page1'), /timeouts failed/);
+
+      assertCalledTimes(cd.stop, 1);
+      assert.equal(driver.chromedriver, null);
+      assert.equal(driver.currentContext, 'NATIVE_APP');
+      assert.equal(driver.jwpProxyActive, false);
+      assert.equal(driver.proxyReqRes, null);
+      assert.equal(driver.proxyCommand, null);
+    });
+  });
 });

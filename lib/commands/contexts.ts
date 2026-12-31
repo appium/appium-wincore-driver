@@ -34,12 +34,7 @@ export async function getCurrentContext(this: AppiumWincoreDriver): Promise<stri
  */
 export async function setContext(this: AppiumWincoreDriver, name?: string | null): Promise<void> {
   if (!name || name === NATIVE_APP) {
-    await this.chromedriver?.stop();
-    this.chromedriver = null;
-    this.jwpProxyActive = false;
-    this.proxyReqRes = null;
-    this.proxyCommand = null;
-    this.currentContext = NATIVE_APP;
+    await stopChromedriver.call(this);
     return;
   }
 
@@ -79,34 +74,59 @@ export async function setContext(this: AppiumWincoreDriver, name?: string | null
     chromedriverOpts.reqBasePath = this.basePath;
   }
 
+  // Stop any active Chromedriver before starting a new one so direct WEBVIEW -> WEBVIEW
+  // switches do not leak an orphaned driver process.
+  if (this.chromedriver) {
+    await stopChromedriver.call(this);
+  }
+
   const cd = new Chromedriver(chromedriverOpts);
-  this.chromedriver = cd;
-
   const page = webViewDetails.pages?.find((p) => p.id === name.replace(WEBVIEW_BASE, ''));
-
   const debuggerAddress = (page?.webSocketDebuggerUrl ?? '').replace('ws://', '').split('/')[0];
-
   const options = {debuggerAddress};
-
   const caps = {
     'ms:edgeOptions': options,
     'goog:chromeOptions': options,
   };
 
-  this.currentContext = name;
-  await this.chromedriver.start(caps);
-  this.log.debug('Chromedriver started. Session ID:', cd.sessionId());
+  try {
+    await cd.start(caps);
+    this.log.debug('Chromedriver started. Session ID:', cd.sessionId());
 
-  // WebDriver timeouts belong to the session, not the context: the fresh Chromedriver
-  // session starts with implicit wait 0, so carry over whatever the client already set.
-  // Without this, finds in the webview fail instantly while the page is still loading.
-  if (this.implicitWaitMs) {
-    await this.chromedriver.jwproxy.command('/timeouts', 'POST', {implicit: this.implicitWaitMs});
+    // WebDriver timeouts belong to the session, not the context: the fresh Chromedriver
+    // session starts with implicit wait 0, so carry over whatever the client already set.
+    // Without this, finds in the webview fail instantly while the page is still loading.
+    if (this.implicitWaitMs) {
+      await cd.jwproxy.command('/timeouts', 'POST', {implicit: this.implicitWaitMs});
+    }
+  } catch (err) {
+    try {
+      await cd.stop();
+    } catch (stopErr) {
+      this.log.debug(
+        `Failed to stop chromedriver after startup error: ${stopErr instanceof Error ? stopErr.message : String(stopErr)}`,
+      );
+    }
+    throw err;
   }
 
-  this.proxyReqRes = this.chromedriver.proxyReq.bind(this.chromedriver);
-  this.proxyCommand = this.chromedriver.jwproxy.command.bind(this.chromedriver.jwproxy);
+  this.chromedriver = cd;
+  this.currentContext = name;
+  this.proxyReqRes = cd.proxyReq.bind(cd);
+  this.proxyCommand = cd.jwproxy.command.bind(cd.jwproxy);
   this.jwpProxyActive = true;
+}
+
+async function stopChromedriver(this: AppiumWincoreDriver): Promise<void> {
+  const cd = this.chromedriver;
+  this.chromedriver = null;
+  this.jwpProxyActive = false;
+  this.proxyReqRes = null;
+  this.proxyCommand = null;
+  this.currentContext = NATIVE_APP;
+  if (cd) {
+    await cd.stop();
+  }
 }
 
 /**
