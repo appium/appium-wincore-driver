@@ -71,6 +71,120 @@ describe('WincoreServerClient process errors', () => {
 
     await assert.rejects(client.sendCommand('setClipboardText', {b64Content: longText}), /setClipboardText/);
   });
+
+  it('closes the recording stream when spawn fails or dispose runs after exit', async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'wincore-rec-'));
+    const streamsToClose: Array<NodeJS.EventEmitter & {closed?: boolean}> = [];
+    t.after(async () => {
+      for (const s of streamsToClose) {
+        if (!s.closed) {
+          (s as {end?: () => void}).end?.();
+          await once(s, 'close');
+        }
+      }
+      await rm(dir, {recursive: true, force: true});
+    });
+
+    command = [MISSING_EXE, []];
+    const failStartClient = new WincoreServerClient(log, join(dir, 'start-fail.jsonl'));
+    const failStartStream = (failStartClient as any).recordingStream;
+    streamsToClose.push(failStartStream);
+    await assert.rejects(failStartClient.start(), /Cannot start WincoreServer/);
+    assert.equal(failStartStream.writableEnded, true);
+
+    command = [process.execPath, ['-e', SERVER_THAT_ENDS]];
+    const exitedClient = new WincoreServerClient(log, join(dir, 'after-exit.jsonl'));
+    const exitedStream = (exitedClient as any).recordingStream;
+    streamsToClose.push(exitedStream);
+    await exitedClient.start();
+    const exitedProc = lastProcess;
+    const exited = once(exitedProc, 'exit');
+    exitedProc.kill('SIGKILL');
+    await exited;
+    await exitedClient.dispose();
+    assert.equal(exitedStream.writableEnded, true);
+  });
+
+  it('does not wait for the dispose timeout when the server exits without replying to dispose', async (t) => {
+    const exitOnDispose = `
+      let input = '';
+      process.stdin.setEncoding('utf8').on('data', (chunk) => {
+        input += chunk;
+        const lines = input.split('\\n');
+        input = lines.pop();
+        for (const line of lines) {
+          if (!line) continue;
+          const {id, method} = JSON.parse(line);
+          if (method === 'dispose') {
+            process.exit(0);
+          }
+          console.log(JSON.stringify({id, ok: true, result: 'pong', duration_ms: 0}));
+        }
+      });`;
+    const dir = await mkdtemp(join(tmpdir(), 'wincore-dispose-'));
+    command = [process.execPath, ['-e', exitOnDispose]];
+    const client = new WincoreServerClient(log, join(dir, 'dispose.jsonl'));
+    const stream = (client as any).recordingStream;
+    t.after(async () => {
+      if (lastProcess && lastProcess.exitCode === null && lastProcess.signalCode === null) {
+        lastProcess.kill();
+      }
+      if (!stream.closed) {
+        stream.end();
+        await once(stream, 'close');
+      }
+      await rm(dir, {recursive: true, force: true});
+    });
+    await client.start();
+
+    const start = performance.now();
+    await client.dispose();
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed < 1000, `Expected dispose() to return promptly, took ${Math.round(elapsed)}ms`);
+    assert.equal(stream.writableEnded, true);
+  });
+
+  it('disposes the spawned server and recording stream if the startup ping fails', async (t) => {
+    const failPing = `
+      let input = '';
+      process.stdin.setEncoding('utf8').on('data', (chunk) => {
+        input += chunk;
+        const lines = input.split('\\n');
+        input = lines.pop();
+        for (const line of lines) {
+          if (!line) continue;
+          const {id, method} = JSON.parse(line);
+          if (method === 'debug:ping') {
+            console.log(JSON.stringify({id, error: {code: 'InternalError', message: 'ping failed'}, duration_ms: 0}));
+          } else {
+            console.log(JSON.stringify({id, ok: true, result: 'ok', duration_ms: 0}));
+            if (method === 'dispose') {
+              process.exit(0);
+            }
+          }
+        }
+      });`;
+    const dir = await mkdtemp(join(tmpdir(), 'wincore-ping-'));
+    command = [process.execPath, ['-e', failPing]];
+    const client = new WincoreServerClient(log, join(dir, 'ping-fail.jsonl'));
+    const stream = (client as any).recordingStream;
+    t.after(async () => {
+      if (lastProcess && lastProcess.exitCode === null && lastProcess.signalCode === null) {
+        lastProcess.kill();
+      }
+      if (!stream.closed) {
+        stream.end();
+        await once(stream, 'close');
+      }
+      await rm(dir, {recursive: true, force: true});
+    });
+
+    await assert.rejects(client.start(), /ping failed/);
+    const server = lastProcess;
+    assert.equal(stream.writableEnded, true);
+    assert.equal((client as any).process, undefined);
+    assert.ok(server.exitCode !== null || server.signalCode !== null);
+  });
 });
 
 describe('IESession process errors', () => {

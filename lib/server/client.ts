@@ -63,6 +63,7 @@ export class WincoreServerClient {
       server = spawn(serverPath, args, env ? {env} : undefined);
       await once(server, 'spawn');
     } catch (e) {
+      this.closeRecordingStream();
       throw new errors.UnknownError(`Cannot start WincoreServer from '${serverPath}': ${(e as Error).message}`);
     }
 
@@ -103,8 +104,15 @@ export class WincoreServerClient {
     await new Promise<void>((resolve) => setTimeout(resolve, 100));
 
     // Verify the server is running with a ping
-    const result = await this.sendCommand('debug:ping', {});
-    this.log.info(`WincoreServer started: ${JSON.stringify(result)}`);
+    try {
+      const result = await this.sendCommand('debug:ping', {});
+      this.log.info(`WincoreServer started: ${JSON.stringify(result)}`);
+    } catch (e) {
+      await this.dispose().catch((disposeErr) => {
+        this.log.warn(`Failed to dispose WincoreServer after startup ping error: ${(disposeErr as Error).message}`);
+      });
+      throw e;
+    }
   }
 
   async sendCommand(method: string, params: Record<string, unknown>): Promise<unknown> {
@@ -222,7 +230,9 @@ export class WincoreServerClient {
   }
 
   async dispose(): Promise<void> {
-    if (!this.process) {
+    const proc = this.process;
+    if (!proc) {
+      this.closeRecordingStream();
       return;
     }
 
@@ -232,21 +242,33 @@ export class WincoreServerClient {
       // ignore - server may already be shutting down
     }
 
-    // Give the process a moment to exit gracefully
-    await new Promise<void>((resolve) => {
-      const timeout = setTimeout(() => {
-        this.process?.kill();
-        resolve();
-      }, 2000);
+    // Give the process a moment to exit gracefully if it has not already exited
+    if (proc.exitCode == null && proc.signalCode == null && this.process === proc) {
+      await new Promise<void>((resolve) => {
+        const onExit = () => {
+          clearTimeout(timeout);
+          resolve();
+        };
+        const timeout = setTimeout(() => {
+          proc.off('exit', onExit);
+          proc.kill();
+          resolve();
+        }, 2000);
 
-      this.process?.once('exit', () => {
-        clearTimeout(timeout);
-        resolve();
+        proc.once('exit', onExit);
       });
-    });
+    }
 
+    if (!this.process || this.process === proc) {
+      this.closeRecordingStream();
+    }
+    if (this.process === proc) {
+      this.process = undefined;
+    }
+  }
+
+  private closeRecordingStream(): void {
     this.recordingStream?.end();
     this.recordingStream = undefined;
-    this.process = undefined;
   }
 }
