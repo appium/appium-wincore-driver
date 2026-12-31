@@ -11,6 +11,7 @@ import {errors} from 'appium/driver.js';
 import type {ServerRequest, ServerResponse} from './protocol.js';
 
 const SERVER_EXE_NAME = 'WincoreServer.exe';
+const DISPOSE_TIMEOUT_MS = 2000;
 
 export class WincoreServerClient {
   private process?: ChildProcessWithoutNullStreams;
@@ -236,34 +237,43 @@ export class WincoreServerClient {
       return;
     }
 
+    // Do not wait indefinitely for a 'dispose' reply; a server that failed
+    // startup ping may stay alive without answering further requests.
+    const waitForExit =
+      proc.exitCode != null || proc.signalCode != null || this.process !== proc
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            const onExit = () => {
+              clearTimeout(timeout);
+              resolve();
+            };
+            const timeout = setTimeout(() => {
+              proc.off('exit', onExit);
+              proc.kill();
+              resolve();
+            }, DISPOSE_TIMEOUT_MS);
+
+            proc.once('exit', onExit);
+          });
+
     try {
-      await this.sendCommand('dispose', {});
+      await Promise.race([this.sendCommand('dispose', {}), waitForExit]);
     } catch {
       // ignore - server may already be shutting down
     }
+    await waitForExit;
 
-    // Give the process a moment to exit gracefully if it has not already exited
-    if (proc.exitCode == null && proc.signalCode == null && this.process === proc) {
-      await new Promise<void>((resolve) => {
-        const onExit = () => {
-          clearTimeout(timeout);
-          resolve();
-        };
-        const timeout = setTimeout(() => {
-          proc.off('exit', onExit);
-          proc.kill();
-          resolve();
-        }, 2000);
-
-        proc.once('exit', onExit);
-      });
-    }
-
-    if (!this.process || this.process === proc) {
-      this.closeRecordingStream();
-    }
     if (this.process === proc) {
+      for (const [id, pending] of this.pendingRequests) {
+        pending.reject(
+          new errors.UnknownError(`Server process disposed while waiting for response to ${pending.method} (id=${id})`),
+        );
+      }
+      this.pendingRequests.clear();
+      this.closeRecordingStream();
       this.process = undefined;
+    } else if (!this.process) {
+      this.closeRecordingStream();
     }
   }
 

@@ -185,6 +185,47 @@ describe('WincoreServerClient process errors', () => {
     assert.equal((client as any).process, undefined);
     assert.ok(server.exitCode !== null || server.signalCode !== null);
   });
+
+  it('kills the server and rejects start() if startup ping fails and dispose is ignored', async (t) => {
+    const hangOnDispose = `
+      let input = '';
+      process.stdin.setEncoding('utf8').on('data', (chunk) => {
+        input += chunk;
+        const lines = input.split('\\n');
+        input = lines.pop();
+        for (const line of lines) {
+          if (!line) continue;
+          const {id, method} = JSON.parse(line);
+          if (method === 'debug:ping') {
+            console.log(JSON.stringify({id, error: {code: 'InternalError', message: 'ping failed'}, duration_ms: 0}));
+          }
+          // Intentionally ignore 'dispose' and stay alive
+        }
+      });`;
+    const dir = await mkdtemp(join(tmpdir(), 'wincore-ping-hang-'));
+    command = [process.execPath, ['-e', hangOnDispose]];
+    const client = new WincoreServerClient(log, join(dir, 'ping-hang.jsonl'));
+    const stream = (client as any).recordingStream;
+    t.after(async () => {
+      if (lastProcess && lastProcess.exitCode === null && lastProcess.signalCode === null) {
+        lastProcess.kill();
+      }
+      if (!stream.closed) {
+        stream.end();
+        await once(stream, 'close');
+      }
+      await rm(dir, {recursive: true, force: true});
+    });
+
+    await assert.rejects(client.start(), /ping failed/);
+    const server = lastProcess;
+    assert.equal(stream.writableEnded, true);
+    assert.equal((client as any).process, undefined);
+    assert.equal(server.killed, true);
+    if (server.exitCode === null && server.signalCode === null) {
+      await once(server, 'exit');
+    }
+  });
 });
 
 describe('IESession process errors', () => {
