@@ -11,6 +11,7 @@ import {errors} from 'appium/driver.js';
 import type {ServerRequest, ServerResponse} from './protocol.js';
 
 const SERVER_EXE_NAME = 'WincoreServer.exe';
+const DISPOSE_TIMEOUT_MS = 2000;
 
 export class WincoreServerClient {
   private process?: ChildProcessWithoutNullStreams;
@@ -63,6 +64,7 @@ export class WincoreServerClient {
       server = spawn(serverPath, args, env ? {env} : undefined);
       await once(server, 'spawn');
     } catch (e) {
+      this.closeRecordingStream();
       throw new errors.UnknownError(`Cannot start WincoreServer from '${serverPath}': ${(e as Error).message}`);
     }
 
@@ -103,8 +105,15 @@ export class WincoreServerClient {
     await new Promise<void>((resolve) => setTimeout(resolve, 100));
 
     // Verify the server is running with a ping
-    const result = await this.sendCommand('debug:ping', {});
-    this.log.info(`WincoreServer started: ${JSON.stringify(result)}`);
+    try {
+      const result = await this.sendCommand('debug:ping', {});
+      this.log.info(`WincoreServer started: ${JSON.stringify(result)}`);
+    } catch (e) {
+      await this.dispose().catch((disposeErr) => {
+        this.log.warn(`Failed to dispose WincoreServer after startup ping error: ${(disposeErr as Error).message}`);
+      });
+      throw e;
+    }
   }
 
   async sendCommand(method: string, params: Record<string, unknown>): Promise<unknown> {
@@ -222,31 +231,54 @@ export class WincoreServerClient {
   }
 
   async dispose(): Promise<void> {
-    if (!this.process) {
+    const proc = this.process;
+    if (!proc) {
+      this.closeRecordingStream();
       return;
     }
 
+    // Do not wait indefinitely for a 'dispose' reply; a server that failed
+    // startup ping may stay alive without answering further requests.
+    const waitForExit =
+      proc.exitCode != null || proc.signalCode != null
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            const onExit = () => {
+              clearTimeout(timeout);
+              resolve();
+            };
+            const timeout = setTimeout(() => {
+              proc.off('exit', onExit);
+              proc.kill();
+              resolve();
+            }, DISPOSE_TIMEOUT_MS);
+
+            proc.once('exit', onExit);
+          });
+
     try {
-      await this.sendCommand('dispose', {});
+      await Promise.race([this.sendCommand('dispose', {}), waitForExit]);
     } catch {
       // ignore - server may already be shutting down
     }
+    await waitForExit;
 
-    // Give the process a moment to exit gracefully
-    await new Promise<void>((resolve) => {
-      const timeout = setTimeout(() => {
-        this.process?.kill();
-        resolve();
-      }, 2000);
+    if (this.process === proc) {
+      for (const [id, pending] of this.pendingRequests) {
+        pending.reject(
+          new errors.UnknownError(`Server process disposed while waiting for response to ${pending.method} (id=${id})`),
+        );
+      }
+      this.pendingRequests.clear();
+      this.closeRecordingStream();
+      this.process = undefined;
+    } else if (!this.process) {
+      this.closeRecordingStream();
+    }
+  }
 
-      this.process?.once('exit', () => {
-        clearTimeout(timeout);
-        resolve();
-      });
-    });
-
+  private closeRecordingStream(): void {
     this.recordingStream?.end();
     this.recordingStream = undefined;
-    this.process = undefined;
   }
 }
