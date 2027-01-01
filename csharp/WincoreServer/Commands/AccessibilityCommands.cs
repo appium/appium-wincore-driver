@@ -184,40 +184,48 @@ public static class AccessibilityCommands
         catch { return default; }
     }
 
-    // Subset of the standard MSAA ROLE_SYSTEM_* constants (oleacc.h). accRole can
+    // The standard MSAA ROLE_SYSTEM_* constants (oleacc.h). accRole can
     // also return a BSTR for custom roles, which we pass through as-is.
     private static readonly Dictionary<int, string> Roles = new()
     {
-        [0x2B] = "CELL", [0x11] = "CLIENT", [0x12] = "COLUMN", [0x19] = "COLUMNHEADER",
-        [0x08] = "DOCUMENT", [0x2F] = "GRAPHIC", [0x14] = "GRID", [0x21] = "GROUPING",
-        [0x06] = "LIST", [0x22] = "LISTITEM", [0x0A] = "MENUITEM", [0x30] = "OUTLINE",
-        [0x24] = "OUTLINEITEM", [0x12FE] = "PANE", [0x28] = "PROGRESSBAR", [0x18] = "ROW",
-        [0x1A] = "ROWHEADER", [0x2E] = "SCROLLBAR", [0x2A] = "STATICTEXT", [0x29] = "STATUSBAR",
-        [0x0C] = "PUSHBUTTON", [0x2C] = "TABLE", [0x27] = "TEXT", [0x20] = "TITLEBAR",
-        [0x2C1] = "TOOLBAR", [0x27FE] = "WINDOW", [0x2B00] = "CELL",
+        [0x01] = "TITLEBAR", [0x02] = "MENUBAR", [0x03] = "SCROLLBAR", [0x04] = "GRIP",
+        [0x05] = "SOUND", [0x06] = "CURSOR", [0x07] = "CARET", [0x08] = "ALERT",
+        [0x09] = "WINDOW", [0x0A] = "CLIENT", [0x0B] = "MENUPOPUP", [0x0C] = "MENUITEM",
+        [0x0D] = "TOOLTIP", [0x0E] = "APPLICATION", [0x0F] = "DOCUMENT", [0x10] = "PANE",
+        [0x11] = "CHART", [0x12] = "DIALOG", [0x13] = "BORDER", [0x14] = "GROUPING",
+        [0x15] = "SEPARATOR", [0x16] = "TOOLBAR", [0x17] = "STATUSBAR", [0x18] = "TABLE",
+        [0x19] = "COLUMNHEADER", [0x1A] = "ROWHEADER", [0x1B] = "COLUMN", [0x1C] = "ROW",
+        [0x1D] = "CELL", [0x1E] = "LINK", [0x1F] = "HELPBALLOON", [0x20] = "CHARACTER",
+        [0x21] = "LIST", [0x22] = "LISTITEM", [0x23] = "OUTLINE", [0x24] = "OUTLINEITEM",
+        [0x25] = "PAGETAB", [0x26] = "PROPERTYPAGE", [0x27] = "INDICATOR", [0x28] = "GRAPHIC",
+        [0x29] = "STATICTEXT", [0x2A] = "TEXT", [0x2B] = "PUSHBUTTON", [0x2C] = "CHECKBUTTON",
+        [0x2D] = "RADIOBUTTON", [0x2E] = "COMBOBOX", [0x2F] = "DROPLIST", [0x30] = "PROGRESSBAR",
+        [0x31] = "DIAL", [0x32] = "HOTKEYFIELD", [0x33] = "SLIDER", [0x34] = "SPINBUTTON",
+        [0x35] = "DIAGRAM", [0x36] = "ANIMATION", [0x37] = "EQUATION", [0x38] = "BUTTONDROPDOWN",
+        [0x39] = "BUTTONMENU", [0x3A] = "BUTTONDROPDOWNGRID", [0x3B] = "WHITESPACE", [0x3C] = "PAGETABLIST",
+        [0x3D] = "CLOCK", [0x3E] = "SPLITBUTTON", [0x3F] = "IPADDRESS", [0x40] = "OUTLINEBUTTON",
     };
 
-    private static object? RoleToString(object? roleVal)
+    internal static object? RoleToString(object? roleVal)
     {
         if (roleVal is int i) return Roles.TryGetValue(i, out var name) ? name : $"ROLE_{i}";
         return roleVal;
     }
 
-    // Subset of the standard MSAA STATE_SYSTEM_* bit flags (oleacc.h).
+    // The standard MSAA STATE_SYSTEM_* bit flags (oleacc.h).
     private static readonly (int Flag, string Name)[] StateFlags =
     {
         (0x1, "UNAVAILABLE"), (0x2, "SELECTED"), (0x4, "FOCUSED"), (0x8, "PRESSED"),
-        (0x10, "CHECKED"), (0x20, "MIXED"), (0x100, "READONLY"), (0x200, "HOTTRACKED"),
-        (0x400, "DEFAULT"), (0x800, "EXPANDED"), (0x1000, "COLLAPSED"), (0x2000, "BUSY"),
-        (0x4000, "FLOATING"), (0x8000, "MARQUEED"), (0x10000, "ANIMATED"),
-        (0x20000, "INVISIBLE"), (0x40000, "OFFSCREEN"), (0x80000, "SIZEABLE"),
-        (0x100000, "MOVEABLE"), (0x200000, "SELFVOICING"), (0x400000, "FOCUSABLE"),
-        (0x800000, "SELECTABLE"), (0x1000000, "LINKED"), (0x4000000, "TRAVERSED"),
-        (0x8000000, "MULTISELECTABLE"), (0x10000000, "EXTSELECTABLE"),
-        (0x40000000, "PROTECTED"),
+        (0x10, "CHECKED"), (0x20, "MIXED"), (0x40, "READONLY"), (0x80, "HOTTRACKED"),
+        (0x100, "DEFAULT"), (0x200, "EXPANDED"), (0x400, "COLLAPSED"), (0x800, "BUSY"),
+        (0x1000, "FLOATING"), (0x2000, "MARQUEED"), (0x4000, "ANIMATED"), (0x8000, "INVISIBLE"),
+        (0x10000, "OFFSCREEN"), (0x20000, "SIZEABLE"), (0x40000, "MOVEABLE"), (0x80000, "SELFVOICING"),
+        (0x100000, "FOCUSABLE"), (0x200000, "SELECTABLE"), (0x400000, "LINKED"), (0x800000, "TRAVERSED"),
+        (0x1000000, "MULTISELECTABLE"), (0x2000000, "EXTSELECTABLE"), (0x4000000, "ALERT_LOW"), (0x8000000, "ALERT_MEDIUM"),
+        (0x10000000, "ALERT_HIGH"), (0x20000000, "PROTECTED"), (0x40000000, "HASPOPUP"),
     };
 
-    private static object? StateToString(object? stateVal)
+    internal static object? StateToString(object? stateVal)
     {
         if (stateVal is not int mask) return stateVal;
         if (mask == 0) return "NORMAL";
