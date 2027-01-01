@@ -240,7 +240,7 @@ export class WincoreServerClient {
     // Do not wait indefinitely for a 'dispose' reply; a server that failed
     // startup ping may stay alive without answering further requests.
     const waitForExit =
-      proc.exitCode != null || proc.signalCode != null || this.process !== proc
+      proc.exitCode != null || proc.signalCode != null
         ? Promise.resolve()
         : new Promise<void>((resolve) => {
             const onExit = () => {

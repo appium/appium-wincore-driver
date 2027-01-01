@@ -226,6 +226,41 @@ describe('WincoreServerClient process errors', () => {
       await once(server, 'exit');
     }
   });
+
+  it('rejects other in-flight commands with disposed error when dispose times out', async (t) => {
+    const ignoreCommands = `
+      let input = '';
+      process.stdin.setEncoding('utf8').on('data', (chunk) => {
+        input += chunk;
+        const lines = input.split('\\n');
+        input = lines.pop();
+        for (const line of lines) {
+          if (!line) continue;
+          const {id, method} = JSON.parse(line);
+          if (method === 'debug:ping') {
+            console.log(JSON.stringify({id, ok: true, result: 'pong', duration_ms: 0}));
+          }
+          // Intentionally ignore other commands and 'dispose'
+        }
+      });`;
+    command = [process.execPath, ['-e', ignoreCommands]];
+    const client = new WincoreServerClient(log);
+    t.after(() => {
+      if (lastProcess && lastProcess.exitCode === null && lastProcess.signalCode === null) {
+        lastProcess.kill();
+      }
+    });
+
+    await client.start();
+    const server = lastProcess;
+    const inflight = client.sendCommand('getTitle', {});
+    await client.dispose();
+    await assert.rejects(inflight, /Server process disposed/);
+    assert.equal((client as any).process, undefined);
+    if (server.exitCode === null && server.signalCode === null) {
+      await once(server, 'exit');
+    }
+  });
 });
 
 describe('IESession process errors', () => {
