@@ -8,12 +8,11 @@ const CONFLICT_CHECKED_CAPS = ['app', 'appArguments', 'appWorkingDir', 'appTopLe
 
 /** Adjusts a session request in place before BaseDriver checks it against the constraints. */
 export function normalizeSessionCapabilities(w3cCaps: W3CWincoreDriverCaps, log: Pick<AppiumLogger, 'warn'>): void {
-  if (typeof w3cCaps?.alwaysMatch?.['appium:appTopLevelWindow'] === 'number') {
-    w3cCaps.alwaysMatch['appium:appTopLevelWindow'] = String(w3cCaps.alwaysMatch['appium:appTopLevelWindow']);
-  }
-
-  if (typeof w3cCaps?.firstMatch?.some['appium:appTopLevelWindow'] === 'number') {
-    w3cCaps.firstMatch['appium:appTopLevelWindow'] = w3cCaps.firstMatch['appium:appTopLevelWindow'].map(String);
+  const firstMatch = Array.isArray(w3cCaps?.firstMatch) ? w3cCaps.firstMatch : [];
+  for (const candidate of [w3cCaps?.alwaysMatch, ...firstMatch]) {
+    if (typeof candidate?.['appium:appTopLevelWindow'] === 'number') {
+      candidate['appium:appTopLevelWindow'] = String(candidate['appium:appTopLevelWindow']);
+    }
   }
 
   const alwaysMatch = w3cCaps?.alwaysMatch as Record<string, unknown> | undefined;
