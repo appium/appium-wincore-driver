@@ -1,3 +1,9 @@
+## [6.2.10](https://github.com/appium/appium-wincore-driver/compare/v6.2.9...v6.2.10) (2027-01-01)
+
+### Miscellaneous Chores
+
+* add y-schwab to CODEOWNERS ([#200](https://github.com/appium/appium-wincore-driver/issues/200)) ([a0b9bb9](https://github.com/appium/appium-wincore-driver/commit/a0b9bb990d560e9bf3d47461afc3f5c3b8351135))
+
 ## [6.2.9](https://github.com/appium/appium-wincore-driver/compare/v6.2.8...v6.2.9) (2026-12-29)
 
 ### Bug Fixes
