@@ -4,7 +4,7 @@ import {describe, it, mock} from 'node:test';
 import type {InitialOpts, W3CDriverCaps} from '@appium/types';
 import {errors, isErrorType} from 'appium/driver.js';
 
-import type {WincoreDriverConstraints} from '../lib/constraints.js';
+import type {WincoreDriverConstraints} from '../lib/capabilities/constraints.js';
 import {createUser32Mock, mockUser32} from './helpers/user32.js';
 
 // The driver loads lib/winapi/user32.ts (koffi, `user32.dll`), which can't load off-Windows
@@ -136,6 +136,32 @@ describe('AppiumWincoreDriver.createSession error wrapping', () => {
     );
     assert.equal(startSpy.mock.callCount(), 0);
     assert.equal(deleteSpy.mock.callCount(), 1);
+  });
+});
+
+describe('AppiumWincoreDriver.createSession capabilities', () => {
+  it('accepts a numeric appTopLevelWindow', async () => {
+    const driver = new AppiumWincoreDriver({} as InitialOpts);
+    mock.method(driver, 'startServerSession', async () => {});
+
+    await driver.createSession(makeCaps({'appium:app': undefined, 'appium:appTopLevelWindow': 1234}));
+
+    assert.strictEqual(driver.caps.appTopLevelWindow, 1234);
+    await driver.deleteSession();
+  });
+});
+
+describe('AppiumWincoreDriver.validateDesiredCaps', () => {
+  it('rejects the capabilities before the session starts', async () => {
+    const driver = new AppiumWincoreDriver({} as InitialOpts);
+    const postrunSpy = mock.method(driver, 'executePowerShellScript', async () => '');
+
+    await assert.rejects(
+      driver.createSession(makeCaps({'appium:appTopLevelWindow': '1', 'appium:postrun': {script: 'exit'}})),
+      /Specify either app or appTopLevelWindow/,
+    );
+
+    assert.equal(postrunSpy.mock.callCount(), 0);
   });
 });
 

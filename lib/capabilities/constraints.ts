@@ -15,9 +15,8 @@ export const UI_AUTOMATION_DRIVER_CONSTRAINTS = {
   delayAfterClick: {
     isNumber: true,
   },
-  appTopLevelWindow: {
-    isString: true,
-  },
+  // A string or a number, checked in `validateSessionCapabilities`
+  appTopLevelWindow: {},
   shouldCloseApp: {
     isBoolean: true,
   },
