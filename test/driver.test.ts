@@ -151,6 +151,20 @@ describe('AppiumWincoreDriver.createSession capabilities', () => {
   });
 });
 
+describe('AppiumWincoreDriver.validateDesiredCaps', () => {
+  it('rejects the capabilities before the session starts', async () => {
+    const driver = new AppiumWincoreDriver({} as InitialOpts);
+    const postrunSpy = mock.method(driver, 'executePowerShellScript', async () => '');
+
+    await assert.rejects(
+      driver.createSession(makeCaps({'appium:appTopLevelWindow': '1', 'appium:postrun': {script: 'exit'}})),
+      /Specify either app or appTopLevelWindow/,
+    );
+
+    assert.equal(postrunSpy.mock.callCount(), 0);
+  });
+});
+
 describe('AppiumWincoreDriver.deleteSession', () => {
   it('cleans up and reports the error if the postrun script fails', async () => {
     const driver = new AppiumWincoreDriver({} as InitialOpts);

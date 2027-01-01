@@ -15,7 +15,7 @@ import {system} from 'appium/support.js';
 import type {WincoreDriverConstraints} from './capabilities/constraints.js';
 import {UI_AUTOMATION_DRIVER_CONSTRAINTS} from './capabilities/constraints.js';
 import {validateSessionCapabilities} from './capabilities/session.js';
-import type {W3CWincoreDriverCaps} from './capabilities/types.js';
+import type {W3CWincoreDriverCaps, WincoreDriverCaps} from './capabilities/types.js';
 import * as actions from './commands/actions.js';
 import * as app from './commands/app.js';
 import * as contexts from './commands/contexts.js';
@@ -229,6 +229,14 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
       : await locateElements(strategy, selector, false, context, this.sendCommand.bind(this));
   }
 
+  override validateDesiredCaps(caps: any): caps is WincoreDriverCaps {
+    if (!super.validateDesiredCaps(caps)) {
+      return false;
+    }
+    validateSessionCapabilities(caps as WincoreDriverCaps, this.log);
+    return true;
+  }
+
   override async createSession(w3cCaps: W3CWincoreDriverCaps): Promise<DefaultWindowsCreateSessionResult> {
     if (!system.isWindows()) {
       this.log.errorWithException('Windows UI Automation tests only run on Windows.');
@@ -251,7 +259,6 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
       // running — useful when testing across rebuilds. The C# server
       // prints its own version banner shortly after via stderr → log.
       this.log.info(`${MODULE_NAME} v${await getDriverVersion()} (session ${sessionId})`);
-      validateSessionCapabilities(caps, this.log);
       if (this.caps.shouldCloseApp === undefined) {
         this.caps.shouldCloseApp = true; // set default value
       }
