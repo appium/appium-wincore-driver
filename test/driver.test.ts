@@ -4,7 +4,7 @@ import {describe, it, mock} from 'node:test';
 import type {InitialOpts, W3CDriverCaps} from '@appium/types';
 import {errors, isErrorType} from 'appium/driver.js';
 
-import type {WincoreDriverConstraints} from '../lib/constraints.js';
+import type {WincoreDriverConstraints} from '../lib/capabilities/constraints.js';
 import {createUser32Mock, mockUser32} from './helpers/user32.js';
 
 // The driver loads lib/winapi/user32.ts (koffi, `user32.dll`), which can't load off-Windows

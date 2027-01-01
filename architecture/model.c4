@@ -42,9 +42,9 @@ model {
       description 'Shared constants.'
       metadata { paths 'lib/constants.ts' }
     }
-    constraints = component 'constraints.ts' {
-      description 'Capability constraints of the driver and the types derived from them.'
-      metadata { paths 'lib/constraints.ts' }
+    capabilities = component 'capabilities' {
+      description 'Capability constraints and types, and the session capability checks. Knows nothing about the driver class or its commands.'
+      metadata { paths 'lib/capabilities/**' }
     }
     execute-method-map = component 'execute-method-map.ts' {
       description 'The windows: execute methods and their parameters.'
@@ -60,6 +60,7 @@ model {
     }
   }
 
+  appium-wincore-driver.capabilities -> appium-wincore-driver.utils
   appium-wincore-driver.commands -> appium-wincore-driver.constants
   appium-wincore-driver.commands -> appium-wincore-driver.driver
   appium-wincore-driver.commands -> appium-wincore-driver.ie
@@ -71,9 +72,9 @@ model {
   appium-wincore-driver.commands -> appium-wincore-driver.xpath
   appium-wincore-driver.constants -> appium-wincore-driver.types
   appium-wincore-driver.css -> appium-wincore-driver.uia-selector
+  appium-wincore-driver.driver -> appium-wincore-driver.capabilities
   appium-wincore-driver.driver -> appium-wincore-driver.commands
   appium-wincore-driver.driver -> appium-wincore-driver.constants
-  appium-wincore-driver.driver -> appium-wincore-driver.constraints
   appium-wincore-driver.driver -> appium-wincore-driver.css
   appium-wincore-driver.driver -> appium-wincore-driver.execute-method-map
   appium-wincore-driver.driver -> appium-wincore-driver.ie

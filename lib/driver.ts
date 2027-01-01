@@ -6,13 +6,16 @@ import type {
   InitialOpts,
   RouteMatcher,
   StringRecord,
-  W3CDriverCaps,
 } from '@appium/types';
 import type {Chromedriver} from 'appium-chromedriver';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {BaseDriver, errors, isErrorType} from 'appium/driver.js';
 import {system} from 'appium/support.js';
 
+import type {WincoreDriverConstraints} from './capabilities/constraints.js';
+import {UI_AUTOMATION_DRIVER_CONSTRAINTS} from './capabilities/constraints.js';
+import {normalizeSessionCapabilities, validateSessionCapabilities} from './capabilities/session.js';
+import type {W3CWincoreDriverCaps} from './capabilities/types.js';
 import * as actions from './commands/actions.js';
 import * as app from './commands/app.js';
 import * as contexts from './commands/contexts.js';
@@ -27,16 +30,13 @@ import type {ScreenRecorder} from './commands/screen-recorder.js';
 import * as serverSession from './commands/server-session.js';
 import * as systemCommands from './commands/system.js';
 import {MODULE_NAME} from './constants.js';
-import type {WincoreDriverConstraints} from './constraints.js';
-import {UI_AUTOMATION_DRIVER_CONSTRAINTS} from './constraints.js';
 import {cssToNativeLocator} from './css/index.js';
 import {executeMethodMap} from './execute-method-map.js';
 import type {IESession} from './ie/session.js';
 import type {WincoreServerClient} from './server/client.js';
 import type {LogFileMirror} from './utils/index.js';
-import {assertSupportedEasingFunction, attachLogFileMirror, getDriverVersion} from './utils/index.js';
+import {attachLogFileMirror, getDriverVersion} from './utils/index.js';
 
-type W3CWincoreDriverCaps = W3CDriverCaps<WincoreDriverConstraints>;
 type DefaultWindowsCreateSessionResult = DefaultCreateSessionResult<WincoreDriverConstraints>;
 
 type KeyboardState = {
@@ -78,10 +78,6 @@ const CHROMEDRIVER_NO_PROXY: RouteMatcher[] = [
   // implementation — keeping the exclusion just made manage().logs() fail in every
   // context. Letting them proxy means logs work while a WEBVIEW_* context is active.
 ];
-
-function capToString(value: unknown): string {
-  return typeof value === 'string' ? value : JSON.stringify(value);
-}
 
 const commands = {
   ...actions,
@@ -238,27 +234,7 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
       this.log.errorWithException('Windows UI Automation tests only run on Windows.');
     }
 
-    if (typeof w3cCaps?.alwaysMatch?.['appium:appTopLevelWindow'] === 'number') {
-      w3cCaps.alwaysMatch['appium:appTopLevelWindow'] = String(w3cCaps.alwaysMatch['appium:appTopLevelWindow']);
-    }
-
-    if (typeof w3cCaps?.firstMatch?.some['appium:appTopLevelWindow'] === 'number') {
-      w3cCaps.firstMatch['appium:appTopLevelWindow'] = w3cCaps.firstMatch['appium:appTopLevelWindow'].map(String);
-    }
-
-    // Warn when the same logical capability is sent under both prefixed and unprefixed keys with different values
-    if (w3cCaps?.alwaysMatch) {
-      const am = w3cCaps.alwaysMatch as Record<string, unknown>;
-      for (const cap of ['app', 'appArguments', 'appWorkingDir', 'appTopLevelWindow']) {
-        const unprefixed = am[cap];
-        const prefixed = am[`appium:${cap}`];
-        if (unprefixed !== undefined && prefixed !== undefined && unprefixed !== prefixed) {
-          this.log.warn(
-            `Conflicting values for '${cap}': unprefixed='${capToString(unprefixed)}', appium:${cap}='${capToString(prefixed)}'. The appium:-prefixed value takes precedence.`,
-          );
-        }
-      }
-    }
+    normalizeSessionCapabilities(w3cCaps, this.log);
 
     try {
       this.log.debug('Creating AppiumWincore driver session...');
@@ -277,20 +253,9 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
       // running — useful when testing across rebuilds. The C# server
       // prints its own version banner shortly after via stderr → log.
       this.log.info(`${MODULE_NAME} v${await getDriverVersion()} (session ${sessionId})`);
-      if (caps.smoothPointerMove) {
-        assertSupportedEasingFunction(caps.smoothPointerMove);
-      }
-      if (caps.app && caps.appTopLevelWindow) {
-        throw new errors.InvalidArgumentError('Invalid capabilities. Specify either app or appTopLevelWindow.');
-      }
+      validateSessionCapabilities(caps, this.log);
       if (this.caps.shouldCloseApp === undefined) {
         this.caps.shouldCloseApp = true; // set default value
-      }
-
-      if (this.caps.systemPort) {
-        this.log.info(
-          `systemPort capability (${this.caps.systemPort}) is ignored. AppiumWincoreDriver uses stdin/stdout IPC.`,
-        );
       }
 
       // UIA server always starts. The IE bridge attaches lazily on first IE window switch.
