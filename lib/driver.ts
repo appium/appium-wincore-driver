@@ -14,7 +14,7 @@ import {system} from 'appium/support.js';
 
 import type {WincoreDriverConstraints} from './capabilities/constraints.js';
 import {UI_AUTOMATION_DRIVER_CONSTRAINTS} from './capabilities/constraints.js';
-import {normalizeSessionCapabilities, validateSessionCapabilities} from './capabilities/session.js';
+import {validateSessionCapabilities} from './capabilities/session.js';
 import type {W3CWincoreDriverCaps} from './capabilities/types.js';
 import * as actions from './commands/actions.js';
 import * as app from './commands/app.js';
@@ -233,8 +233,6 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
     if (!system.isWindows()) {
       this.log.errorWithException('Windows UI Automation tests only run on Windows.');
     }
-
-    normalizeSessionCapabilities(w3cCaps, this.log);
 
     try {
       this.log.debug('Creating AppiumWincore driver session...');

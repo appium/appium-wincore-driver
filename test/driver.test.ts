@@ -139,6 +139,18 @@ describe('AppiumWincoreDriver.createSession error wrapping', () => {
   });
 });
 
+describe('AppiumWincoreDriver.createSession capabilities', () => {
+  it('accepts a numeric appTopLevelWindow', async () => {
+    const driver = new AppiumWincoreDriver({} as InitialOpts);
+    mock.method(driver, 'startServerSession', async () => {});
+
+    await driver.createSession(makeCaps({'appium:app': undefined, 'appium:appTopLevelWindow': 1234}));
+
+    assert.strictEqual(driver.caps.appTopLevelWindow, 1234);
+    await driver.deleteSession();
+  });
+});
+
 describe('AppiumWincoreDriver.deleteSession', () => {
   it('cleans up and reports the error if the postrun script fails', async () => {
     const driver = new AppiumWincoreDriver({} as InitialOpts);

@@ -79,11 +79,11 @@ the session starts without a root window, and a window must be selected later, f
 
 | Name | Type | Default |
 | -- | -- | -- |
-| `appium:appTopLevelWindow` | `string` | Not specified |
+| `appium:appTopLevelWindow` | `string` or `number` | Not specified |
 
 The handle of an already open top-level window to attach to, as a hexadecimal (`0x001A0B2C`) or
-decimal string. Numbers are accepted too and converted to a string. Use this instead of
-[`appium:app`](#app) to automate an application that is already running.
+decimal string, or as a number. Use this instead of [`appium:app`](#app) to automate an application
+that is already running.
 
 ### appArguments
 
