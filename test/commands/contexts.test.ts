@@ -726,5 +726,64 @@ describe('getDriverExecutable', () => {
       assert.equal(driver.proxyReqRes, null);
       assert.equal(driver.proxyCommand, null);
     });
+
+    it('stops the first Chromedriver and falls back to NATIVE_APP when switching to a second webview fails', async () => {
+      const driver = createMockDriver();
+      const cd1 = makeCd();
+      const cd2 = makeCd({
+        start: mock.fn(async () => {
+          throw new Error('second webview startup failed');
+        }),
+      });
+
+      nextChromedriver(cd1);
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await contexts.setContext.call(driver, 'WEBVIEW_page1');
+      assert.equal(driver.chromedriver, cd1);
+      assert.equal(driver.currentContext, 'WEBVIEW_page1');
+
+      nextChromedriver(cd2);
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+      await assert.rejects(contexts.setContext.call(driver, 'WEBVIEW_page2'), /second webview startup failed/);
+
+      assertCalledTimes(cd1.stop, 1);
+      assertCalledTimes(cd2.stop, 1);
+      assert.equal(driver.chromedriver, null);
+      assert.equal(driver.currentContext, 'NATIVE_APP');
+      assert.equal(driver.jwpProxyActive, false);
+      assert.equal(driver.proxyReqRes, null);
+      assert.equal(driver.proxyCommand, null);
+    });
+
+    it('tracks in-flight Chromedriver for teardown and stops it if the session ends during startup', async () => {
+      const driver = createMockDriver();
+      driver.sessionId = 'active-session';
+      let resolveStart!: () => void;
+      const startPending = new Promise<void>((resolve) => {
+        resolveStart = resolve;
+      });
+      const cd = makeCd({
+        start: mock.fn(async () => {
+          // Simulate deleteSession() running concurrently while cd.start() is still in flight
+          assert.equal(driver.chromedriver, cd);
+          driver.sessionId = null;
+          await contexts.stopChromedriver.call(driver, null);
+          resolveStart();
+          await startPending;
+        }),
+      });
+
+      nextChromedriver(cd);
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+
+      await assert.rejects(contexts.setContext.call(driver, 'WEBVIEW_page1'), /terminated while starting/);
+
+      assert.ok(cd.stop.mock.callCount() >= 1);
+      assert.equal(driver.chromedriver, null);
+      assert.equal(driver.currentContext, null);
+      assert.equal(driver.jwpProxyActive, false);
+      assert.equal(driver.proxyReqRes, null);
+      assert.equal(driver.proxyCommand, null);
+    });
   });
 });

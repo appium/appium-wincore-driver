@@ -338,16 +338,11 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
 
     if (this.chromedriver) {
       try {
-        await this.chromedriver.stop();
+        await contexts.stopChromedriver.call(this, null);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         this.log.warn(`Failed to stop chromedriver during session teardown: ${msg}`);
       }
-      this.chromedriver = null;
-      this.jwpProxyActive = false;
-      this.proxyReqRes = null;
-      this.proxyCommand = null;
-      this.currentContext = null;
     }
 
     if (this.caps.shouldCloseApp && this.caps.app && this.caps.app.toLowerCase() !== 'root') {
