@@ -34,79 +34,68 @@ export async function getCurrentContext(this: AppiumWincoreDriver): Promise<stri
  */
 export async function setContext(this: AppiumWincoreDriver, name?: string | null): Promise<void> {
   if (!name || name === NATIVE_APP) {
-    await this.chromedriver?.stop();
-    this.chromedriver = null;
-    this.jwpProxyActive = false;
-    this.proxyReqRes = null;
-    this.proxyCommand = null;
-    this.currentContext = NATIVE_APP;
+    await stopChromedriver.call(this);
     return;
   }
 
   const webViewDetails = await this.getWebViewDetails();
-
-  if (!(webViewDetails.pages ?? []).map((page) => page.id).includes(name.replace(WEBVIEW_BASE, ''))) {
+  const pageId = name.replace(WEBVIEW_BASE, '');
+  const page = webViewDetails.pages?.find((p) => p.id === pageId);
+  if (!page) {
     throw new errors.InvalidArgumentError(`Web view not found: ${name}`);
   }
 
-  const browser = webViewDetails.info?.Browser ?? '';
-  const match = browser.match(/(Chrome|Edg)\/([\d.]+)/);
-
-  if (!match?.[1] || (match[1] !== 'Edg' && match[1] !== 'Chrome')) {
-    throw new errors.InvalidArgumentError(`Unsupported browser type: ${match?.[1]}`);
-  }
-
-  const browserType = match[1] === 'Edg' ? 'Edge' : 'Chrome';
-  const browserVersion = match?.[2] ?? '';
-
-  const DRIVER_VERSION_REGEX = /^\d+(\.\d+){3}$/;
-  if (!DRIVER_VERSION_REGEX.test(browserVersion)) {
-    throw new errors.InvalidArgumentError(`Invalid browser version: ${browserVersion}`);
-  }
-
+  const {browserType, browserVersion} = resolveBrowserVersion(webViewDetails);
   this.log.debug(`Type: ${browserType}, Version: ${browserVersion}`);
 
   const executable = await getDriverExecutable.call(this, browserType, browserVersion);
-
   const chromedriverOpts: ChromedriverOpts & {details?: WebViewDetails} = {
     executable,
     // chromedriver >= 11 rejects executables missing from its checksum allowlist
     allowUnverifiedExecutable: this.isFeatureEnabled(CHROMEDRIVER_ALLOW_ANY_EXECUTABLE_FEATURE),
     details: webViewDetails,
   };
-
   if (this.basePath) {
     chromedriverOpts.reqBasePath = this.basePath;
   }
 
-  const cd = new Chromedriver(chromedriverOpts);
-  this.chromedriver = cd;
+  // Stop any active Chromedriver before starting a new one so direct WEBVIEW -> WEBVIEW
+  // switches do not leak an orphaned driver process.
+  if (this.chromedriver) {
+    await stopChromedriver.call(this);
+  }
 
-  const page = webViewDetails.pages?.find((p) => p.id === name.replace(WEBVIEW_BASE, ''));
-
-  const debuggerAddress = (page?.webSocketDebuggerUrl ?? '').replace('ws://', '').split('/')[0];
-
+  const debuggerAddress = (page.webSocketDebuggerUrl ?? '').replace('ws://', '').split('/')[0];
   const options = {debuggerAddress};
-
   const caps = {
     'ms:edgeOptions': options,
     'goog:chromeOptions': options,
   };
 
+  const cd = await startChromedriver.call(this, chromedriverOpts, caps);
   this.currentContext = name;
-  await this.chromedriver.start(caps);
-  this.log.debug('Chromedriver started. Session ID:', cd.sessionId());
-
-  // WebDriver timeouts belong to the session, not the context: the fresh Chromedriver
-  // session starts with implicit wait 0, so carry over whatever the client already set.
-  // Without this, finds in the webview fail instantly while the page is still loading.
-  if (this.implicitWaitMs) {
-    await this.chromedriver.jwproxy.command('/timeouts', 'POST', {implicit: this.implicitWaitMs});
-  }
-
-  this.proxyReqRes = this.chromedriver.proxyReq.bind(this.chromedriver);
-  this.proxyCommand = this.chromedriver.jwproxy.command.bind(this.chromedriver.jwproxy);
+  this.proxyReqRes = cd.proxyReq.bind(cd);
+  this.proxyCommand = cd.jwproxy.command.bind(cd.jwproxy);
   this.jwpProxyActive = true;
+}
+
+/**
+ * Stops the active Chromedriver instance (if any) and clears proxy/context state.
+ * @param resetContext - Context value to restore (`NATIVE_APP` by default, or `null` on session teardown).
+ */
+export async function stopChromedriver(
+  this: AppiumWincoreDriver,
+  resetContext: string | null = NATIVE_APP,
+): Promise<void> {
+  const cd = this.chromedriver;
+  this.chromedriver = null;
+  this.jwpProxyActive = false;
+  this.proxyReqRes = null;
+  this.proxyCommand = null;
+  this.currentContext = resetContext;
+  if (cd) {
+    await cd.stop();
+  }
 }
 
 /**
@@ -390,4 +379,67 @@ async function findCachedDriver(
     }
   }
   return undefined;
+}
+
+function resolveBrowserVersion(webViewDetails: WebViewDetails): {
+  browserType: 'Edge' | 'Chrome';
+  browserVersion: string;
+} {
+  const browser = webViewDetails.info?.Browser ?? '';
+  const match = browser.match(/(Chrome|Edg)\/([\d.]+)/);
+
+  if (!match?.[1] || (match[1] !== 'Edg' && match[1] !== 'Chrome')) {
+    throw new errors.InvalidArgumentError(`Unsupported browser type: ${match?.[1]}`);
+  }
+
+  const browserType = match[1] === 'Edg' ? 'Edge' : 'Chrome';
+  const browserVersion = match[2] ?? '';
+
+  const DRIVER_VERSION_REGEX = /^\d+(\.\d+){3}$/;
+  if (!DRIVER_VERSION_REGEX.test(browserVersion)) {
+    throw new errors.InvalidArgumentError(`Invalid browser version: ${browserVersion}`);
+  }
+
+  return {browserType, browserVersion};
+}
+
+async function startChromedriver(
+  this: AppiumWincoreDriver,
+  chromedriverOpts: ChromedriverOpts & {details?: WebViewDetails},
+  caps: Record<string, unknown>,
+): Promise<Chromedriver> {
+  if (this.isDeletingSession || this.sessionId === null) {
+    throw new errors.NoSuchDriverError('Session was terminated while starting Chromedriver');
+  }
+  const cd = new Chromedriver(chromedriverOpts);
+  // Track the instance before start() so a concurrent deleteSession() can stop it.
+  this.chromedriver = cd;
+  try {
+    await cd.start(caps);
+    this.log.debug('Chromedriver started. Session ID:', cd.sessionId());
+
+    // WebDriver timeouts belong to the session, not the context: the fresh Chromedriver
+    // session starts with implicit wait 0, so carry over whatever the client already set.
+    // Without this, finds in the webview fail instantly while the page is still loading.
+    if (this.implicitWaitMs) {
+      await cd.jwproxy.command('/timeouts', 'POST', {implicit: this.implicitWaitMs});
+    }
+
+    if (this.isDeletingSession || this.chromedriver !== cd || this.sessionId === null) {
+      throw new errors.NoSuchDriverError('Session was terminated while starting Chromedriver');
+    }
+    return cd;
+  } catch (err) {
+    if (this.chromedriver === cd) {
+      this.chromedriver = null;
+    }
+    try {
+      await cd.stop();
+    } catch (stopErr) {
+      this.log.debug(
+        `Failed to stop chromedriver after startup error: ${stopErr instanceof Error ? stopErr.message : String(stopErr)}`,
+      );
+    }
+    throw err;
+  }
 }
