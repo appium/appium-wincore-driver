@@ -758,18 +758,11 @@ describe('getDriverExecutable', () => {
     it('tracks in-flight Chromedriver for teardown and stops it if the session ends during startup', async () => {
       const driver = createMockDriver();
       driver.sessionId = 'active-session';
-      let resolveStart!: () => void;
-      const startPending = new Promise<void>((resolve) => {
-        resolveStart = resolve;
-      });
       const cd = makeCd({
         start: mock.fn(async () => {
-          // Simulate deleteSession() running concurrently while cd.start() is still in flight
+          // Match real deleteSession order: stopChromedriver runs while sessionId is still set
           assert.equal(driver.chromedriver, cd);
-          driver.sessionId = null;
           await contexts.stopChromedriver.call(driver, null);
-          resolveStart();
-          await startPending;
         }),
       });
 
@@ -781,6 +774,28 @@ describe('getDriverExecutable', () => {
       assert.ok(cd.stop.mock.callCount() >= 1);
       assert.equal(driver.chromedriver, null);
       assert.equal(driver.currentContext, null);
+      assert.equal(driver.jwpProxyActive, false);
+      assert.equal(driver.proxyReqRes, null);
+      assert.equal(driver.proxyCommand, null);
+    });
+
+    it('aborts Chromedriver startup when deleteSession begins before Chromedriver is created', async () => {
+      const driver = createMockDriver();
+      driver.sessionId = 'active-session';
+      const originalGetWebViewDetails = driver.getWebViewDetails;
+      driver.getWebViewDetails = async function () {
+        const details = await originalGetWebViewDetails.call(this);
+        // Simulate deleteSession starting while setContext is awaiting webview/driver discovery
+        driver.isDeletingSession = true;
+        return details;
+      };
+
+      queueResolved(mockedCdpRequest, MOCK_VERSION_RESPONSE, MOCK_PAGES);
+
+      await assert.rejects(contexts.setContext.call(driver, 'WEBVIEW_page1'), /terminated while starting/);
+
+      assertNotCalled(Chromedriver);
+      assert.equal(driver.chromedriver, null);
       assert.equal(driver.jwpProxyActive, false);
       assert.equal(driver.proxyReqRes, null);
       assert.equal(driver.proxyCommand, null);

@@ -121,6 +121,7 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
     shift: false,
   };
   chromedriver: Chromedriver | null = null;
+  isDeletingSession = false;
   proxyReqRes: ((...args: any) => any) | null = null;
   proxyCommand: ExternalDriver['proxyCommand'] | null = null;
   contexts: string[] = [];
@@ -325,6 +326,7 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
   }
 
   override async deleteSession(sessionId?: string | null): Promise<void> {
+    this.isDeletingSession = true;
     this.log.debug('Deleting AppiumWincore driver session...');
 
     if (this.ieSession) {
@@ -382,6 +384,15 @@ export class AppiumWincoreDriver extends BaseDriver<WincoreDriverConstraints, St
       await this.terminateServerSession();
 
       await super.deleteSession(sessionId);
+
+      if (this.chromedriver) {
+        try {
+          await contexts.stopChromedriver.call(this, null);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          this.log.warn(`Failed to stop chromedriver after session teardown: ${msg}`);
+        }
+      }
 
       if (this._logFileMirror) {
         this._logFileMirror.detach();

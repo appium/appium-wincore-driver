@@ -408,6 +408,9 @@ async function startChromedriver(
   chromedriverOpts: ChromedriverOpts & {details?: WebViewDetails},
   caps: Record<string, unknown>,
 ): Promise<Chromedriver> {
+  if (this.isDeletingSession || this.sessionId === null) {
+    throw new errors.NoSuchDriverError('Session was terminated while starting Chromedriver');
+  }
   const cd = new Chromedriver(chromedriverOpts);
   // Track the instance before start() so a concurrent deleteSession() can stop it.
   this.chromedriver = cd;
@@ -422,7 +425,7 @@ async function startChromedriver(
       await cd.jwproxy.command('/timeouts', 'POST', {implicit: this.implicitWaitMs});
     }
 
-    if (this.chromedriver !== cd || this.sessionId === null) {
+    if (this.isDeletingSession || this.chromedriver !== cd || this.sessionId === null) {
       throw new errors.NoSuchDriverError('Session was terminated while starting Chromedriver');
     }
     return cd;
