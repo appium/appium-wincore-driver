@@ -49,19 +49,23 @@ export function attachLogFileMirror(log: LogLike, value: unknown): LogFileMirror
   writeLine(stream, 'info', [`AppiumWincoreDriver log mirror attached at ${path}`]);
 
   let detached = false;
-  return {
-    path,
-    detach: () => {
-      if (detached) {
-        return;
-      }
-      detached = true;
-      for (const restore of restorers) {
-        restore();
-      }
-      stream.end();
-    },
+  const detach = (): void => {
+    if (detached) {
+      return;
+    }
+    detached = true;
+    for (const restore of restorers) {
+      restore();
+    }
+    stream.end();
   };
+  // Stays after detach: the last writes may fail later, and an unhandled 'error' event ends the Appium process
+  stream.on('error', (err) => {
+    detach();
+    (log.warn as LogFn)(`Stopped mirroring the driver log to '${path}': ${err.message}`);
+  });
+
+  return {path, detach};
 }
 
 function resolveLogPath(value: unknown): string {

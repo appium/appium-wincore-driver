@@ -137,4 +137,27 @@ describe('attachLogFileMirror', () => {
     const content = await waitForLogContent(logPath, (text) => text.includes('before-detach'));
     assert.equal(content.includes('after-detach'), false);
   });
+
+  for (const detachFirst of [false, true]) {
+    it(`warns once and restores the logger when the file fails ${detachFirst ? 'after' : 'before'} detach`, async () => {
+      const {promise: warned, resolve} = Promise.withResolvers<void>();
+      const info = mock.fn();
+      const warn = mock.fn(() => resolve());
+      const logger = {info, warn};
+
+      // A folder cannot be written as a file, and the stream reports that only later
+      const mirror = attachLogFileMirror(logger, tempDir);
+      if (detachFirst) {
+        mirror.detach();
+      }
+      await warned;
+
+      assert.equal(logger.info, info);
+      assert.equal(logger.warn, warn);
+      logger.info('after the error');
+      mirror.detach();
+      assert.equal(info.mock.callCount(), 1);
+      assert.equal(warn.mock.callCount(), 1);
+    });
+  }
 });
